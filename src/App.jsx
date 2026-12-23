@@ -24,6 +24,12 @@ import ProductionHome from './pages/production/ProductionHome.jsx';
 import BatchCards from './pages/production/BatchCards.jsx';
 import ProductionRuns from './pages/production/ProductionRuns.jsx';
 import PlantMaterials from './pages/production/PlantMaterials.jsx';
+import WarehouseHome from './pages/warehouse/WarehouseHome.jsx';
+import FinishedGoods from './pages/warehouse/FinishedGoods.jsx';
+import StockInward from './pages/warehouse/StockInward.jsx';
+import SalesOrders from './pages/warehouse/SalesOrders.jsx';
+import Packing from './pages/warehouse/Packing.jsx';
+import WarehouseDispatch from './pages/warehouse/WarehouseDispatch.jsx';
 import Transfers from './pages/Transfers.jsx';
 import Purchases from './pages/Purchases.jsx';
 import PurchaseOrders from './pages/PurchaseOrders.jsx';
@@ -32,6 +38,7 @@ import NewPurchaseOrder from './pages/NewPurchaseOrder.jsx';
 import MaterialRequests from './pages/MaterialRequests.jsx';
 import RawMaterials from './pages/RawMaterials.jsx';
 import Suppliers from './pages/Suppliers.jsx';
+import SupplierDetail from './pages/SupplierDetail.jsx';
 import Rewards from './pages/Rewards.jsx';
 import Users from './pages/Users.jsx';
 import Reports from './pages/Reports.jsx';
@@ -60,6 +67,12 @@ export default function App() {
         <Route path="rewards" element={<Rewards />} />
         <Route path="inventory" element={<Inventory />} />
         <Route path="dispatch" element={<Dispatch />} />
+        <Route path="warehouse" element={<WarehouseHome />} />
+        <Route path="warehouse/finished-goods" element={<FinishedGoods />} />
+        <Route path="warehouse/inward" element={<StockInward />} />
+        <Route path="warehouse/orders" element={<SalesOrders />} />
+        <Route path="warehouse/packing" element={<Packing />} />
+        <Route path="warehouse/dispatch" element={<WarehouseDispatch />} />
         <Route path="production" element={<ProductionHome />} />
         <Route path="production/batch-cards" element={<BatchCards />} />
         <Route path="production/runs" element={<ProductionRuns />} />
@@ -76,6 +89,7 @@ export default function App() {
         <Route path="material-requests" element={<MaterialRequests />} />
         <Route path="raw-materials" element={<RawMaterials />} />
         <Route path="suppliers" element={<Suppliers />} />
+        <Route path="suppliers/:id" element={<SupplierDetail />} />
         <Route path="reports" element={<Reports />} />
         <Route path="users" element={<Users />} />
         <Route path="profile" element={<Profile />} />

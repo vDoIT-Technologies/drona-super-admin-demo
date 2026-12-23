@@ -29,12 +29,113 @@ r.get('/meta', (_req, res) => res.json({
 }));
 
 // ---------- Suppliers ----------
-r.get('/suppliers', (_req, res) => {
-  res.json(all(
-    `SELECT s.*, (SELECT COUNT(*) FROM purchase_orders p WHERE p.supplier_id = s.id) AS po_count,
-       (SELECT COALESCE(SUM(b.qty * b.rate * (1 + b.gst_pct / 100.0)), 0) FROM ${BOUGHT} b WHERE b.supplier_id = s.id) AS purchased
-     FROM suppliers s ORDER BY s.name`,
-  ));
+const SUPPLIERS = `SELECT s.*, (SELECT COUNT(*) FROM purchase_orders p WHERE p.supplier_id = s.id) AS po_count,
+    (SELECT COALESCE(SUM(b.qty * b.rate * (1 + b.gst_pct / 100.0)), 0) FROM ${BOUGHT} b WHERE b.supplier_id = s.id) AS purchased,
+    (SELECT COALESCE(SUM(y.amount), 0) FROM supplier_payments y WHERE y.supplier_id = s.id AND y.deleted_at IS NULL) AS paid
+  FROM suppliers s`;
+r.get('/suppliers', (_req, res) => res.json(all(`${SUPPLIERS} ORDER BY s.name`)));
+
+// One supplier with the raw materials it supplies: everything bought or on order from it, with the last price paid to it.
+r.get('/suppliers/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const s = get(`${SUPPLIERS} WHERE s.id = ?`, id);
+  if (!s) notFound('Supplier');
+  const names = Object.fromEntries(groups().map((g) => [g.id, g.name]));
+  const MATERIAL = `SELECT m.*,
+       (SELECT qty FROM raw_stock x WHERE x.material_id = m.id AND x.plant = 'A') AS stock_a,
+       (SELECT qty FROM raw_stock x WHERE x.material_id = m.id AND x.plant = 'B') AS stock_b
+     FROM raw_materials m`;
+  s.materials = all(
+    `${MATERIAL} WHERE m.id IN (
+       SELECT b.material_id FROM ${BOUGHT} b WHERE b.supplier_id = ?
+       UNION SELECT l.material_id FROM po_lines l JOIN purchase_orders o ON o.id = l.po_id WHERE o.supplier_id = ? AND o.status NOT IN ('Cancelled', 'Received')
+     ) ORDER BY m.name`, id, id,
+  ).map((m) => {
+    const last = get(`SELECT b.rate, b.gst_pct, b.date FROM ${BOUGHT} b WHERE b.supplier_id = ? AND b.material_id = ? AND b.unit = ? ORDER BY b.date DESC, b.created_at DESC LIMIT 1`, id, m.id, m.unit);
+    return { ...m, group_name: names[m.category] || m.category, last_rate: last?.rate ?? null, last_gst: last?.gst_pct ?? null, last_bought: last?.date ?? null };
+  });
+  // "Compare price": the lowest of the last prices paid to other active suppliers, per material.
+  s.otherPrices = {};
+  const seen = new Set();
+  for (const x of all(
+    `SELECT b.material_id, b.supplier_id, b.rate, o.name FROM ${BOUGHT} b JOIN suppliers o ON o.id = b.supplier_id JOIN raw_materials m ON m.id = b.material_id
+     WHERE b.supplier_id <> ? AND o.active = 1 AND b.unit = m.unit ORDER BY b.date DESC, b.created_at DESC`, id,
+  )) {
+    const key = `${x.material_id}/${x.supplier_id}`;
+    if (seen.has(key)) continue; // an older price from the same supplier
+    seen.add(key);
+    if (!(s.otherPrices[x.material_id]?.rate <= x.rate)) s.otherPrices[x.material_id] = { rate: x.rate, supplier: x.name };
+  }
+  // "Purchase only the shortage": how far each plant is below its reorder level.
+  s.shortages = { A: {}, B: {} };
+  for (const x of all('SELECT plant, material_id, reorder_level - qty AS short FROM raw_stock WHERE qty < reorder_level')) s.shortages[x.plant][x.material_id] = x.short;
+  s.orders = all(
+    `SELECT o.id, o.status, o.created_at, GROUP_CONCAT(m.name, ', ') AS materials, SUM(l.qty * l.rate * (1 + l.gst_pct / 100.0)) AS total
+     FROM purchase_orders o JOIN po_lines l ON l.po_id = o.id JOIN raw_materials m ON m.id = l.material_id
+     WHERE o.supplier_id = ? GROUP BY o.id ORDER BY o.created_at DESC, o.id DESC LIMIT 50`, id,
+  );
+  // Open requests from the Production App that include a material this supplier sells.
+  const sells = new Set(s.materials.map((m) => m.id));
+  s.requests = all("SELECT id FROM material_requests WHERE status IN ('Sent to Purchase', 'Approved by Purchase') ORDER BY created_at DESC, id DESC")
+    .map((x) => loadMR(x.id)).filter((mr) => mr.lines.some((l) => sells.has(l.material_id)))
+    .map((mr) => ({ ...mr, lines: mr.lines.map((l) => {
+      const m = get(`${MATERIAL} WHERE m.id = ?`, l.material_id);
+      return { ...l, sold: sells.has(m.id), material: { ...m, group_name: names[m.category] || m.category, last_bought: null } };
+    }) }));
+  // Supplier ledger, oldest first: every bill and payment. On the same day the bill comes first.
+  s.ledger = [
+    ...all(
+      `SELECT 'bill' AS kind, b.id, MIN(b.date) AS date, MAX(b.bill_no) AS bill_no, GROUP_CONCAT(m.name, ', ') AS materials,
+         SUM(b.qty * b.rate * (1 + b.gst_pct / 100.0)) AS bought, 0 AS paid, EXISTS (SELECT 1 FROM bill_photos f WHERE f.bill_id = b.id) AS has_photo
+       FROM ${BOUGHT} b JOIN raw_materials m ON m.id = b.material_id WHERE b.supplier_id = ? GROUP BY b.id`, id),
+    ...all("SELECT 'payment' AS kind, id, paid_on AS date, mode, reference, 0 AS bought, amount AS paid FROM supplier_payments WHERE supplier_id = ? AND deleted_at IS NULL", id),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+  res.json(s);
+});
+
+// ---------- Supplier payments and bill photos ----------
+r.post('/suppliers/:id/payments', (req, res) => {
+  requireFields(req.body, ['amount', 'date']);
+  const s = get('SELECT * FROM suppliers WHERE id = ?', Number(req.params.id));
+  if (!s) notFound('Supplier');
+  const amount = Math.round(positiveNumber(req.body.amount, 'Amount') * 100) / 100;
+  if (!(amount > 0)) throw new HttpError(400, 'Enter the amount paid');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(req.body.date) || req.body.date > todayIST()) throw new HttpError(400, 'The payment date cannot be in the future');
+  const id = tx(() => {
+    const payId = nextId('supplier_payment', 'PAY');
+    run('INSERT INTO supplier_payments (id, supplier_id, paid_on, amount, mode, reference, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      payId, s.id, req.body.date, amount, req.body.mode || null, String(req.body.reference || '').trim() || null, req.user.id);
+    audit(req.user, 'Supplier payment recorded', 'supplier', s.id, { payment: payId, amount }, APPS.PURCHASE);
+    return payId;
+  });
+  res.status(201).json(get('SELECT * FROM supplier_payments WHERE id = ?', id));
+});
+
+for (const [action, value, label] of [['delete', "datetime('now')", 'removed'], ['restore', 'NULL', 'restored']]) {
+  r.post(`/payments/:id/${action}`, (req, res) => {
+    const p = get('SELECT * FROM supplier_payments WHERE id = ?', req.params.id);
+    if (!p) notFound('Payment');
+    tx(() => {
+      run(`UPDATE supplier_payments SET deleted_at = ${value} WHERE id = ?`, p.id);
+      audit(req.user, `Supplier payment ${label}`, 'supplier', p.supplier_id, { payment: p.id, amount: p.amount }, APPS.PURCHASE);
+    });
+    res.json({ ok: true });
+  });
+}
+
+r.get('/bills/:id/photo', (req, res) => res.json(get('SELECT image FROM bill_photos WHERE bill_id = ?', req.params.id) || { image: null }));
+r.put('/bills/:id/photo', (req, res) => {
+  const bill = get(`SELECT b.id FROM ${BOUGHT} b WHERE b.id = ?`, req.params.id);
+  if (!bill) notFound('Bill');
+  const { image } = req.body;
+  if (image && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)) throw new HttpError(400, 'Choose a photo (JPG or PNG)');
+  if (image?.length > 3e6) throw new HttpError(400, 'This photo is too large');
+  tx(() => {
+    run('DELETE FROM bill_photos WHERE bill_id = ?', bill.id);
+    if (image) run('INSERT INTO bill_photos (bill_id, image) VALUES (?, ?)', bill.id, image);
+    audit(req.user, image ? 'Bill photo saved' : 'Bill photo removed', 'purchase', bill.id, null, APPS.PURCHASE);
+  });
+  res.json({ ok: true });
 });
 
 r.post('/suppliers', (req, res) => {
@@ -51,9 +152,12 @@ r.post('/suppliers', (req, res) => {
 r.patch('/suppliers/:id', (req, res) => {
   const s = get('SELECT * FROM suppliers WHERE id = ?', Number(req.params.id));
   if (!s) notFound('Supplier');
+  const name = String(req.body.name ?? s.name).trim();
+  if (!name) throw new HttpError(400, 'Enter the supplier name');
+  if (get('SELECT 1 FROM suppliers WHERE name = ? COLLATE NOCASE AND id <> ?', name, s.id)) throw new HttpError(409, 'A supplier with this name exists');
   tx(() => {
     run('UPDATE suppliers SET name = ?, city = ?, contact = ?, phone = ?, active = ? WHERE id = ?',
-      req.body.name ?? s.name, req.body.city ?? s.city, req.body.contact ?? s.contact, req.body.phone ?? s.phone,
+      name, req.body.city ?? s.city, req.body.contact ?? s.contact, req.body.phone ?? s.phone,
       req.body.active === undefined ? s.active : (req.body.active ? 1 : 0), s.id);
     audit(req.user, 'Supplier updated', 'supplier', s.id, req.body, APPS.PURCHASE);
   });

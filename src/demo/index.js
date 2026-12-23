@@ -5,7 +5,7 @@ import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import sampleUrl from './sample.sqlite?url';
 import { dispatch } from './server/express.js';
 import { requireAuth, requireSuperAdmin } from './server/lib/auth.js';
-import { all, exportDb, getSetting, openDb, run, tx } from './server/lib/db.js';
+import { all, exportDb, get, getSetting, nextId, openDb, run, tx } from './server/lib/db.js';
 import auth from './server/routes/auth.js';
 import catalogue from './server/routes/catalogue.js';
 import dashboard from './server/routes/dashboard.js';
@@ -58,13 +58,39 @@ function freshenDates() {
   });
 }
 
+// Tables added after sample.sqlite was made. Copies already saved in a visitor's browser get them too.
+// Made-up payments are added once, for the sample suppliers' oldest bills, so the ledger has something to show.
+function addSupplierLedger() {
+  if (get("SELECT 1 FROM sqlite_master WHERE name = 'supplier_payments'")) return;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  tx(() => {
+    run(`CREATE TABLE supplier_payments (
+      id TEXT PRIMARY KEY, supplier_id INTEGER NOT NULL REFERENCES suppliers(id), paid_on TEXT NOT NULL, amount REAL NOT NULL,
+      mode TEXT, reference TEXT, created_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL DEFAULT (datetime('now')), deleted_at TEXT)`);
+    run("CREATE TABLE bill_photos (bill_id TEXT PRIMARY KEY, image TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT (datetime('now')))");
+    // supplier → how many of its oldest bills each payment covers
+    for (const [supplier, payments] of [[1, [3, 3]], [2, [2, 2]], [3, [4]], [4, [3, 2]], [5, [4, 4]]]) {
+      const bills = all("SELECT purchase_date AS date, qty * rate * (1 + gst_pct / 100.0) AS total FROM purchases WHERE supplier_id = ? AND bill_no LIKE 'DEMO-%' AND deleted_at IS NULL ORDER BY purchase_date, id", supplier);
+      for (const count of payments) {
+        const paid = bills.splice(0, count);
+        if (!paid.length) continue;
+        const week = new Date(Date.parse(paid.at(-1).date) + 7 * 864e5).toISOString().slice(0, 10);
+        const id = nextId('supplier_payment', 'PAY');
+        run("INSERT INTO supplier_payments (id, supplier_id, paid_on, amount, mode, reference) VALUES (?, ?, ?, ?, 'Bank transfer', ?)",
+          id, supplier, week < today ? week : today, Math.round(paid.reduce((a, b) => a + b.total, 0) * 100) / 100, `DEMO-${id}`);
+      }
+    }
+  });
+}
+
 async function start() {
   const [SQL, saved] = await Promise.all([initSqlJs({ locateFile: () => wasmUrl }), store('readonly', (s) => s.get(KEY)).catch(() => null)]);
-  if (saved) { openDb(new SQL.Database(saved)); return; }
+  if (saved) { openDb(new SQL.Database(saved)); addSupplierLedger(); return; }
   const sample = await fetch(sampleUrl);
   if (!sample.ok) throw new Error('Could not load the demo data');
   openDb(new SQL.Database(new Uint8Array(await sample.arrayBuffer())));
   freshenDates();
+  addSupplierLedger();
 }
 let ready;
 const begin = () => { ready ||= start().catch((e) => { ready = null; throw e; }); return ready; };
@@ -95,5 +121,6 @@ export async function demoRequest(method, path, body, token) {
 export async function resetDemo() {
   await store('readwrite', (s) => s.delete(KEY)).catch(() => {});
   localStorage.removeItem('drona.production.sample.v1');
+  localStorage.removeItem('drona.warehouse.sample.v1');
   window.location.assign('/');
 }

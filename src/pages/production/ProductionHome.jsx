@@ -3,15 +3,11 @@ import { Link } from 'react-router-dom';
 import { ArrowDownToLine, Clipboard, Factory, Plus, SquareText } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 import { Panel, ProductionDialogs, ResetDemo, Status } from '../../components/production.jsx';
-import { shortDay, stockStatus, sumQty, today } from '../../components/production-utils.js';
+import { greeting, shortDay, stockStatus, sumQty, today } from '../../components/production-utils.js';
 import { Async, useAsync } from '../../components/ui.jsx';
 import { date, nameCase, number } from '../../format.js';
 import { production } from '../../services/production.js';
 
-const greeting = () => {
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-};
 const loadAll = async () => {
   const [meta, cards, runs, materials, inward] = await Promise.all([production.meta(), production.listCards(), production.listRuns(), production.listMaterials(), production.listInward()]);
   return { meta, cards, runs, materials, inward };

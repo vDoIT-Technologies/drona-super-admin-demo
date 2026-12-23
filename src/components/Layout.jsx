@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  BookOpen, ChartColumn, CircleHelp, Factory, FlaskRound, Gift, History, House, IndianRupee, LayoutDashboard,
-  Package, PackageSearch, Palette, PanelLeft, ReceiptText, ShoppingCart, SquareText, Store, Truck, Users, Warehouse,
+  ArrowDownToLine, BookOpen, ChartColumn, CircleHelp, Factory, FlaskRound, Gift, History, House, IndianRupee, LayoutDashboard,
+  Package, PackageSearch, PaintBucket, Palette, PanelLeft, ReceiptText, ShoppingCart, SquareText, Store, Truck, Users,
 } from 'lucide-react';
 import { DronaMark } from './icons.jsx';
 import UserMenu from './UserMenu.jsx';
@@ -12,7 +12,8 @@ const NAV = [
   { section: 'Overview', items: [{ to: '/', label: 'Dashboard', end: true, icon: LayoutDashboard }] },
   { section: 'Sales', items: [{ to: '/orders', label: 'Orders', icon: ShoppingCart }, { to: '/dealers', label: 'Dealers', icon: Store }] },
   { section: 'Dealer', items: [{ to: '/catalogue', label: 'Price list', icon: BookOpen }, { to: '/shade-card', label: 'Shade card', icon: Palette }, { to: '/rewards', label: 'Rewards', icon: Gift }] },
-  { section: 'Inventory', items: [{ to: '/inventory', label: 'Stock', icon: Warehouse }, { to: '/dispatch', label: 'Dispatch & delivery', icon: Truck }] },
+  // Same six pages as the Warehouse App. /inventory and /dispatch still open from links elsewhere.
+  { section: 'Inventory', items: [{ to: '/warehouse', label: 'Dashboard', end: true, icon: LayoutDashboard }, { to: '/warehouse/finished-goods', label: 'Finished Goods', icon: PaintBucket }, { to: '/warehouse/inward', label: 'Stock Inward', icon: ArrowDownToLine }, { to: '/warehouse/orders', label: 'Sales Orders', icon: ShoppingCart }, { to: '/warehouse/packing', label: 'Packing & Labels', icon: Package }, { to: '/warehouse/dispatch', label: 'Dispatch', icon: Truck }] },
   // Same four pages as the Production App. /requirements, /batches and /transfers still open from links elsewhere.
   { section: 'Production', items: [{ to: '/production', label: 'Home', end: true, icon: House }, { to: '/production/raw-materials', label: 'Raw Materials', icon: FlaskRound }, { to: '/production/batch-cards', label: 'Batch Cards', icon: SquareText }, { to: '/production/runs', label: 'Production', icon: Factory }] },
   { section: 'Purchase', items: [{ to: '/purchases', label: 'Purchases', icon: IndianRupee }, { to: '/purchase-orders', label: 'Purchase orders', icon: ReceiptText }, { to: '/material-requests', label: 'Material requests', icon: PackageSearch }, { to: '/raw-materials', label: 'Rate list of raw', icon: Package }, { to: '/suppliers', label: 'Suppliers', icon: Factory }] },

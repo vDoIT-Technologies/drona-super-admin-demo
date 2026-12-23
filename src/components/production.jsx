@@ -8,12 +8,15 @@ import './batch-card.css';
 import { CHARGING_GROUPS, LETDOWN_GROUPS, PARAMS, TIMINGS, packedLitres, round2, shortDay, sumQty, today } from './production-utils.js';
 import { Async, Badge, Button, Modal, useAction, useAsync } from './ui.jsx';
 
-// Look and flow follow the Production App prototype (Plant B). Styles are the `pd-` classes; the printed card has its own file.
+// Look and flow follow the Production App prototype (Plant B); the Inventory (warehouse) pages share the small pieces. Styles are the `pd-` classes; the printed card has its own file.
 
 // ---------- small pieces ----------
 const TONES = {
   Final: 'green', 'In Progress': 'amber', Scheduled: 'grey', Packed: 'indigo', 'Dispatched to Warehouse': 'blue', 'Reached Warehouse': 'green',
   'In stock': 'green', 'Low stock': 'amber', Critical: 'red', 'Arrived at Gate': 'amber', Expected: 'grey', Received: 'green', Requested: 'amber', 'PO Raised': 'blue',
+  // Warehouse
+  'Awaiting Receipt': 'amber', 'In Transit from Plant B': 'blue', Pending: 'grey', 'Stock Shortage': 'red', Reserved: 'indigo', Picking: 'blue', Packing: 'blue',
+  'Ready for Dispatch': 'amber', Dispatched: 'blue', 'In Transit': 'blue', Delivered: 'green',
 };
 export const Status = ({ children }) => <Badge tone={TONES[children] || 'grey'}>{children}</Badge>;
 export const SourceTag = ({ source, children = source }) => <span className={`pd-source${source === 'Plant A' ? ' plant' : ''}`}>{children}</span>;

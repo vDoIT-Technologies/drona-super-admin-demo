@@ -4,12 +4,14 @@ import { api, qs } from '../api.js';
 import { Async, Button, Card, Field, Note, PageHeader, useAction, useAsync } from '../components/ui.jsx';
 import { money, number } from '../format.js';
 import { Picker } from './NewOrder.jsx';
+import { SupplierModal } from './Suppliers.jsx';
 
 export default function NewPurchaseOrder() {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const mrId = params.get('materialRequest');
   const suppliers = useAsync(() => api.get('/purchase/suppliers'), []);
+  const [adding, setAdding] = useState(false);
   const [supplierId, setSupplierId] = useState('');
   const [plant, setPlant] = useState('B');
   const [committedDate, setCommittedDate] = useState('');
@@ -44,7 +46,7 @@ export default function NewPurchaseOrder() {
         subtitle="Agreed quantity, price and committed date. Purchase only the shortage." />
       {mr && <Note>From material request <strong>{mr.id}</strong> (batch {mr.batch_id || '—'}, Plant {mr.plant}). Quantities are the shortage.</Note>}
       <div className="stack" style={{ marginTop: 12 }}>
-        <Card title="Supplier">
+        <Card title="Supplier" actions={<Button size="sm" onClick={() => setAdding(true)}>Add supplier</Button>}>
           <Async state={suppliers}>{(list) => (
             <div className="form-grid">
               <Field label="Supplier"><select className="input" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}><option value="">Choose…</option>{list.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}{s.city ? ` · ${s.city}` : ''}</option>)}</select></Field>
@@ -89,6 +91,7 @@ export default function NewPurchaseOrder() {
           <Button variant="primary" loading={busy} disabled={!ok} onClick={save}>Create purchase order</Button>
         </div>
       </div>
+      {adding && <SupplierModal onClose={() => setAdding(false)} onDone={async (s) => { await suppliers.reload(); setSupplierId(String(s.id)); setAdding(false); }} />}
     </>
   );
 }

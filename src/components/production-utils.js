@@ -5,6 +5,11 @@ const show = (options) => (day) => (day ? new Date(`${day}T00:00:00`).toLocaleDa
 export const shortDay = show({ day: '2-digit', month: 'short' });
 export const weekday = show({ weekday: 'short' });
 
+export const greeting = () => {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+};
+
 export const round2 = (n) => Math.round(n * 100) / 100;
 export const sumQty = (rows) => rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
 export const packedLitres = (packs, containers) => round2(containers.reduce((a, c) => a + c.litres * (Number(packs?.[c.id]) || 0), 0));
