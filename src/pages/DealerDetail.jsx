@@ -32,7 +32,7 @@ function Body({ d, meta, setDealer }) {
           <div className="stack">
             <Card title="Dealer details" actions={<Badge>{d.status}</Badge>}>
               <KeyValues items={[
-                ['Contact person', d.contact_person], ['Phone', d.phone], ['Email', d.email], ['Address', d.address],
+                ['Contact person', d.contact_person], ['Phone', d.phone], ['Email', d.email], ['Address', d.address], ['GSTIN', d.gstin],
                 ['City', d.city], ['State', nameCase(d.state)], ['Salesperson', nameCase(d.group_name)], ['CAT', d.cat],
                 ['Credit limit', d.credit_limit != null ? money(d.credit_limit) : null], ['Credit in use', money(d.creditUsed)],
                 ['Reviewed', dateTime(d.reviewed_at)], ['Access activated', dateTime(d.activated_at)],

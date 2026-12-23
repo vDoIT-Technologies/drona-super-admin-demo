@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowDownToLine, BookOpen, ChartColumn, CircleHelp, Factory, FlaskRound, Gift, History, House, IndianRupee, LayoutDashboard,
-  Package, PackageSearch, PaintBucket, Palette, PanelLeft, ReceiptText, ShoppingCart, SquareText, Store, Truck, Users,
+  Package, PackageSearch, PaintBucket, Palette, PanelLeft, ReceiptText, ShoppingBag, ShoppingCart, SquareText, Store, Truck, UserRound, Users,
 } from 'lucide-react';
 import { DronaMark } from './icons.jsx';
 import UserMenu from './UserMenu.jsx';
+import { useCartCount } from '../services/dealer.js';
 
 // Navigation follows the five apps and the central ERP described in the documents.
 const NAV = [
   { section: 'Overview', items: [{ to: '/', label: 'Dashboard', end: true, icon: LayoutDashboard }] },
-  { section: 'Sales', items: [{ to: '/orders', label: 'Orders', icon: ShoppingCart }, { to: '/dealers', label: 'Dealers', icon: Store }] },
-  { section: 'Dealer', items: [{ to: '/catalogue', label: 'Price list', icon: BookOpen }, { to: '/shade-card', label: 'Shade card', icon: Palette }, { to: '/rewards', label: 'Rewards', icon: Gift }] },
+  { section: 'Sales', items: [{ to: '/orders', label: 'Orders', icon: ShoppingCart }, { to: '/dealers', label: 'Dealers', icon: Store }, { to: '/catalogue', label: 'Price list', icon: BookOpen }, { to: '/shade-card', label: 'Shade card', icon: Palette }, { to: '/rewards', label: 'Rewards', icon: Gift }] },
+  // Same five pages as the Dealer App. What the Super Admin sets for dealers (prices, shades, rewards) is under Sales.
+  { section: 'Dealer', items: [{ to: '/dealer', label: 'Home', end: true, icon: House }, { to: '/dealer/shop', label: 'Shop', icon: ShoppingBag }, { to: '/dealer/cart', label: 'Cart', icon: ShoppingCart, cart: true }, { to: '/dealer/orders', label: 'Orders', icon: ReceiptText }, { to: '/dealer/profile', label: 'Profile', icon: UserRound }] },
   // Same six pages as the Warehouse App. /inventory and /dispatch still open from links elsewhere.
   { section: 'Inventory', items: [{ to: '/warehouse', label: 'Dashboard', end: true, icon: LayoutDashboard }, { to: '/warehouse/finished-goods', label: 'Finished Goods', icon: PaintBucket }, { to: '/warehouse/inward', label: 'Stock Inward', icon: ArrowDownToLine }, { to: '/warehouse/orders', label: 'Sales Orders', icon: ShoppingCart }, { to: '/warehouse/packing', label: 'Packing & Labels', icon: Package }, { to: '/warehouse/dispatch', label: 'Dispatch', icon: Truck }] },
   // Same four pages as the Production App. /requirements, /batches and /transfers still open from links elsewhere.
@@ -34,6 +36,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false); // slide-in menu on small screens
   const [collapsed, setCollapsed] = useState(false); // icons only on wide screens
   const loc = useLocation();
+  const inCart = useCartCount();
   const toggle = () => (window.matchMedia('(max-width: 900px)').matches ? setOpen(!open) : setCollapsed(!collapsed));
   return (
     <div className={`shell${open ? ' nav-open' : ''}${collapsed ? ' nav-collapsed' : ''}`}>
@@ -48,7 +51,7 @@ export default function Layout() {
               <div className="nav-section">{g.section}</div>
               {g.items.map((i) => (
                 <NavLink key={i.to} to={i.to} end={i.end} className="nav-link" title={collapsed ? i.label : undefined} aria-label={i.label}>
-                  <i.icon size={17} aria-hidden="true" /><span>{i.label}</span>
+                  <i.icon size={17} aria-hidden="true" /><span>{i.label}</span>{i.cart && inCart > 0 && <b className="nav-count">{inCart}</b>}
                 </NavLink>
               ))}
             </div>

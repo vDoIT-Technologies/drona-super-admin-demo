@@ -40,6 +40,11 @@ import RawMaterials from './pages/RawMaterials.jsx';
 import Suppliers from './pages/Suppliers.jsx';
 import SupplierDetail from './pages/SupplierDetail.jsx';
 import Rewards from './pages/Rewards.jsx';
+import DealerHome from './pages/dealer/DealerHome.jsx';
+import DealerShop, { DealerCategory, DealerRange } from './pages/dealer/DealerShop.jsx';
+import DealerCart from './pages/dealer/DealerCart.jsx';
+import DealerOrders, { DealerOrder } from './pages/dealer/DealerOrders.jsx';
+import DealerProfile, { DealerLevel } from './pages/dealer/DealerProfile.jsx';
 import Users from './pages/Users.jsx';
 import Reports from './pages/Reports.jsx';
 import Profile from './pages/Profile.jsx';
@@ -65,6 +70,15 @@ export default function App() {
         <Route path="catalogue/:id" element={<RangeDetail />} />
         <Route path="shade-card" element={<ShadeCard />} />
         <Route path="rewards" element={<Rewards />} />
+        <Route path="dealer" element={<DealerHome />} />
+        <Route path="dealer/shop" element={<DealerShop />} />
+        <Route path="dealer/shop/:category" element={<DealerCategory />} />
+        <Route path="dealer/shop/:category/:id" element={<DealerRange />} />
+        <Route path="dealer/cart" element={<DealerCart />} />
+        <Route path="dealer/orders" element={<DealerOrders />} />
+        <Route path="dealer/orders/:id" element={<DealerOrder />} />
+        <Route path="dealer/profile" element={<DealerProfile />} />
+        <Route path="dealer/profile/level" element={<DealerLevel />} />
         <Route path="inventory" element={<Inventory />} />
         <Route path="dispatch" element={<Dispatch />} />
         <Route path="warehouse" element={<WarehouseHome />} />

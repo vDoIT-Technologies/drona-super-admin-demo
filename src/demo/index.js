@@ -83,14 +83,22 @@ function addSupplierLedger() {
   });
 }
 
+// GSTIN is on the Dealer App's profile page. The sample dealer also gets the prototype's made-up owner.
+function addDealerGstin() {
+  if (all('PRAGMA table_info(dealers)').some((c) => c.name === 'gstin')) return;
+  run('ALTER TABLE dealers ADD COLUMN gstin TEXT');
+  run("UPDATE dealers SET contact_person = 'Rakesh Sharma', gstin = '07AAAAA0000A1Z5' WHERE contact_person = 'Sample contact'");
+}
+
 async function start() {
   const [SQL, saved] = await Promise.all([initSqlJs({ locateFile: () => wasmUrl }), store('readonly', (s) => s.get(KEY)).catch(() => null)]);
-  if (saved) { openDb(new SQL.Database(saved)); addSupplierLedger(); return; }
+  if (saved) { openDb(new SQL.Database(saved)); addSupplierLedger(); addDealerGstin(); return; }
   const sample = await fetch(sampleUrl);
   if (!sample.ok) throw new Error('Could not load the demo data');
   openDb(new SQL.Database(new Uint8Array(await sample.arrayBuffer())));
   freshenDates();
   addSupplierLedger();
+  addDealerGstin();
 }
 let ready;
 const begin = () => { ready ||= start().catch((e) => { ready = null; throw e; }); return ready; };
@@ -122,5 +130,6 @@ export async function resetDemo() {
   await store('readwrite', (s) => s.delete(KEY)).catch(() => {});
   localStorage.removeItem('drona.production.sample.v1');
   localStorage.removeItem('drona.warehouse.sample.v1');
+  localStorage.removeItem('drona.dealer.v1');
   window.location.assign('/');
 }

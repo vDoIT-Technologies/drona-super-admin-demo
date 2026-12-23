@@ -60,7 +60,7 @@ export function DealerForm({ dealer, meta, onClose, onSaved }) {
   const [f, setF] = useState({
     accountName: dealer?.account_name || '', contactPerson: dealer?.contact_person || '', phone: dealer?.phone || '', email: dealer?.email || '',
     address: dealer?.address || '', city: dealer?.city || '', state: dealer?.state || '', groupName: nameCase(dealer?.group_name) || '',
-    cat: dealer?.cat || '', creditLimit: dealer?.credit_limit ?? '',
+    cat: dealer?.cat || '', gstin: dealer?.gstin || '', creditLimit: dealer?.credit_limit ?? '',
   });
   const [run, busy] = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -90,6 +90,7 @@ export function DealerForm({ dealer, meta, onClose, onSaved }) {
           <input className="input" list="dealer-groups" value={f.groupName} onChange={set('groupName')} />
           <datalist id="dealer-groups">{meta?.groupNames.map((s) => <option key={s} value={nameCase(s)} />)}</datalist>
         </Field>
+        <Field label="GSTIN"><input className="input" maxLength={15} value={f.gstin} onChange={set('gstin')} /></Field>
         <Field label="CAT" hint="As in the sales analysis sheet (e.g. IND, TOL)"><input className="input" value={f.cat} onChange={set('cat')} /></Field>
         <Field label="Dealer credit limit (₹)" hint={`The Dealer App prototype uses ₹${(meta?.defaultCreditLimit || 0).toLocaleString('en-IN')}`}>
           <input className="input" type="number" min="0" value={f.creditLimit} onChange={set('creditLimit')} />

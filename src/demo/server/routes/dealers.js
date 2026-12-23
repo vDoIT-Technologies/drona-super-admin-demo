@@ -87,10 +87,10 @@ function loadDealer(id) {
 
 r.get('/:id', (req, res) => res.json(loadDealer(req.params.id)));
 
-const FIELDS = ['account_name', 'contact_person', 'phone', 'email', 'address', 'city', 'state', 'group_name', 'cat', 'credit_limit'];
+const FIELDS = ['account_name', 'contact_person', 'phone', 'email', 'address', 'city', 'state', 'group_name', 'cat', 'gstin', 'credit_limit'];
 const bodyToRow = (b) => ({
   account_name: b.accountName, contact_person: b.contactPerson, phone: b.phone, email: b.email, address: b.address,
-  city: b.city, state: b.state, group_name: b.groupName, cat: b.cat,
+  city: b.city, state: b.state, group_name: b.groupName, cat: b.cat, gstin: b.gstin,
   credit_limit: b.creditLimit === '' || b.creditLimit == null ? null : Number(b.creditLimit),
 });
 
