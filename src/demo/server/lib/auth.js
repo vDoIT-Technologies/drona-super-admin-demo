@@ -16,7 +16,7 @@ export const destroySession = (token) => run('DELETE FROM sessions WHERE token =
 
 export const publicUser = (u) => u && ({
   id: u.id, empId: u.emp_id, name: u.name, email: u.email, phone: u.phone, role: u.role,
-  plants: JSON.parse(u.plants || '[]'), active: !!u.active, createdAt: u.created_at,
+  location: u.location || null, plants: JSON.parse(u.plants || '[]'), active: !!u.active, createdAt: u.created_at,
 });
 
 // The signed-in user's own record. The photo is left out of publicUser to keep user lists small.

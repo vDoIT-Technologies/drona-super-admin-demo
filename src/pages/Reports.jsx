@@ -1,22 +1,23 @@
 import { useState } from 'react';
 import { api, downloadCsv, qs } from '../api.js';
 import { Async, Bars, Button, Card, Field, PageHeader, Tabs, Table, useAsync } from '../components/ui.jsx';
+import Purchases from './Purchases.jsx';
 import { crore, money, number, pct, nameCase } from '../format.js';
 
 export default function Reports() {
   const [tab, setTab] = useState('business');
   return (
     <>
-      <PageHeader title="Reports" subtitle="Sales analysis FY 23-26 (from the dealer sales workbook), orders placed through the ERP, purchase spend and production." />
+      <PageHeader title="Reports" subtitle="Sales analysis FY 23-26 (from the dealer sales workbook), orders placed through the ERP, purchases and production." />
       <Tabs value={tab} onChange={setTab} tabs={[
         { value: 'business', label: 'Business summary' }, { value: 'team', label: 'Team sales figures' }, { value: 'dealers', label: 'Dealer-wise sales' },
-        { value: 'orders', label: 'Orders' }, { value: 'spend', label: 'Purchase spend' }, { value: 'production', label: 'Production' },
+        { value: 'orders', label: 'Orders' }, { value: 'spend', label: 'Purchase reports' }, { value: 'production', label: 'Production' },
       ]} />
       {tab === 'business' && <Business />}
       {tab === 'team' && <Team />}
       {tab === 'dealers' && <DealerSales />}
       {tab === 'orders' && <OrdersReport />}
-      {tab === 'spend' && <Spend />}
+      {tab === 'spend' && <Purchases view="report" />}
       {tab === 'production' && <Production />}
     </>
   );
@@ -114,30 +115,6 @@ function OrdersReport() {
         </Card>
       </div>
     )}</Async>
-  );
-}
-
-function Spend() {
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
-  const state = useAsync(() => api.get(`/purchase/spend${qs({ month })}`), [month]);
-  const meta = useAsync(() => api.get('/purchase/meta'), []);
-  const groupName = (id) => meta.data?.groups.find((g) => g.id === id)?.name || id;
-  return (
-    <>
-      <div className="toolbar"><Field label="Month"><input className="input inline" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Field></div>
-      <Async state={state}>{(d) => (
-        <div className="stack">
-          <Card><strong>Purchases in {d.month}: {money(d.total)}</strong> <span className="muted small">(recorded purchases and received POs, incl. GST)</span></Card>
-          <div className="grid grid-2">
-            <Card title="By group">{d.byCategory.length ? <Bars rows={d.byCategory} value={(r) => r.amount} label={(r) => groupName(r.key)} format={money} /> : <p className="muted">No purchases this month</p>}</Card>
-            <Card title="By supplier">{d.bySupplier.length ? <Bars rows={d.bySupplier} value={(r) => r.amount} label={(r) => nameCase(r.key)} format={money} /> : <p className="muted">No purchases this month</p>}</Card>
-          </div>
-          <Card title="By material" pad={false}>
-            <Table sortable rows={d.byMaterial} rowKey={(r) => r.key} columns={[{ key: 'key', label: 'Material' }, { label: 'Qty', sort: 'qty', align: 'right', render: (r) => number(r.qty) }, { label: 'Amount', sort: 'amount', align: 'right', render: (r) => money(r.amount) }]} />
-          </Card>
-        </div>
-      )}</Async>
-    </>
   );
 }
 

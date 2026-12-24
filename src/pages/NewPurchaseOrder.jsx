@@ -42,7 +42,7 @@ export default function NewPurchaseOrder() {
 
   return (
     <>
-      <PageHeader crumbs={[{ label: 'Purchase orders', to: '/purchase-orders' }, { label: 'New' }]} title="Create purchase order"
+      <PageHeader crumbs={[{ label: 'Purchase orders', to: '/purchase-requirements?tab=po' }, { label: 'New' }]} title="Create purchase order"
         subtitle="Agreed quantity, price and committed date. Purchase only the shortage." />
       {mr && <Note>From material request <strong>{mr.id}</strong> (batch {mr.batch_id || '—'}, Plant {mr.plant}). Quantities are the shortage.</Note>}
       <div className="stack" style={{ marginTop: 12 }}>
@@ -50,7 +50,7 @@ export default function NewPurchaseOrder() {
           <Async state={suppliers}>{(list) => (
             <div className="form-grid">
               <Field label="Supplier"><select className="input" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}><option value="">Choose…</option>{list.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}{s.city ? ` · ${s.city}` : ''}</option>)}</select></Field>
-              <Field label="Deliver to"><select className="input" value={plant} disabled={!!mr} onChange={(e) => setPlant(e.target.value)}><option value="A">Plant A · Resin</option><option value="B">Plant B · Paint</option></select></Field>
+              <Field label="Deliver to"><select className="input" value={plant} disabled={!!mr} onChange={(e) => setPlant(e.target.value)}><option value="A">Plant A · Resin</option><option value="B">Plant B · Paint</option><option value="W">Warehouse · Boxes</option></select></Field>
               <Field label="Committed date"><input className="input" type="date" value={committedDate} onChange={(e) => setCommittedDate(e.target.value)} /></Field>
               <Field label="Negotiation notes"><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
             </div>

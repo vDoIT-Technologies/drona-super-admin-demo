@@ -150,7 +150,6 @@ div.dl:not(.modal) { max-width: 1080px; margin-inline: auto; }
 @keyframes dl-spin { to { transform: rotate(360deg); } }
 .dl-tick { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; }
 .dl-tick svg { width: 52px; height: 52px; }
-.dl-terms { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 
 /* cart and orders */
 .dl-item { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--ln); }
@@ -179,27 +178,7 @@ div.dl:not(.modal) { max-width: 1080px; margin-inline: auto; }
 .dl-warn { padding: 14px 16px; border-radius: 16px; background: #fdeeee; color: #912018; }
 .dl-payrow { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px 14px; border: 1.5px solid var(--ln); border-radius: 16px; }
 
-/* profile and level */
-.dl-who { display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 20px; background: var(--sf); }
-.dl-who > span { width: 60px; height: 60px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--br); color: #fff; font-weight: 700; font-size: 21px; }
-.dl-who > div > b { font-size: 17px; }
-.dl-who em { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px 4px 4px; border-radius: 99px; background: #fff; font-style: normal; font-size: 13px; font-weight: 600; }
-.dl-who .dl-medal { width: 20px; height: 20px; box-shadow: none; }
-.dl-group { margin-top: 14px; border: 1.5px solid var(--ln); border-radius: 18px; overflow: hidden; }
-.dl-group h3 { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 4px; font-size: 13px; font-weight: 600; color: var(--mu); }
-.dl .dl-group h3 button { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: #1f5fae; font-weight: 600; font-size: 14px; }
-.dl-group h3 svg { width: 16px; height: 16px; }
-.dl-group dl div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--ln); }
-.dl-group dl div:first-child, .dl .dl-group h3 + .dl-line { border-top: 0; }
-.dl-group dt { flex: none; color: var(--mu); }
-.dl-group dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
-.dl .dl-line { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 12px 16px; border: 0; border-top: 1px solid var(--ln); background: none; text-align: left; font-size: 15px; }
-.dl-line b { font-weight: 600; }
-.dl-line .ico { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--sf); }
-.dl-line .ico svg { width: 20px; height: 20px; }
-.dl-seg { display: flex; padding: 3px; border-radius: 10px; background: var(--sf); }
-.dl .dl-seg button { min-height: 34px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--mu); font-size: 14px; font-weight: 600; }
-.dl .dl-seg .on { background: #fff; color: var(--d-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+/* level */
 .dl-hero { display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 22px; color: #fff; background: linear-gradient(135deg, #1f2f63, #4f86cf); }
 .dl-hero.bronze { background: linear-gradient(135deg, #7a4220, #c98250); } .dl-hero.gold { background: linear-gradient(135deg, #8a6508, #b98f1f); } .dl-hero.platinum { background: linear-gradient(135deg, #3e5468, #6f879b); }
 .dl-hero > div { flex: 1; min-width: 0; }

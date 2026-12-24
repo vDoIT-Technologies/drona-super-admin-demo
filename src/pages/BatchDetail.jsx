@@ -51,7 +51,7 @@ function Body({ b, meta, setBatch, reload }) {
         </Card>
         {b.shortages.length > 0 && !['Quality Testing', 'Approved', 'Packing', 'Completed', 'Transferred', 'Rejected'].includes(b.status) && (
           <Note tone="warn">Materials short at Plant {b.plant}: {b.shortages.map((s) => `${s.name} ${number(s.short)} ${s.unit}`).join(', ')}.
-            {openMR && <> Request <Link to="/material-requests">{openMR.id}</Link> is {openMR.status}.</>}</Note>
+            {openMR && <> Request <Link to="/purchase-requirements">{openMR.id}</Link> is {openMR.status}.</>}</Note>
         )}
 
         <div className="grid grid-side">

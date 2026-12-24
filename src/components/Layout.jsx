@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  ArrowDownToLine, BookOpen, ChartColumn, CircleHelp, Factory, FlaskRound, Gift, History, House, IndianRupee, LayoutDashboard,
-  Package, PackageSearch, PaintBucket, Palette, PanelLeft, ReceiptText, ShoppingBag, ShoppingCart, SquareText, Store, Truck, UserRound, Users,
+  ArrowDownToLine, BookOpen, ChartColumn, CircleHelp, Factory, FlaskRound, Gift, History, House, Inbox, IndianRupee, LayoutDashboard,
+  Package, PaintBucket, Palette, PanelLeft, ReceiptText, ShoppingBag, ShoppingCart, SquareText, Store, Truck, Users,
 } from 'lucide-react';
 import { DronaMark } from './icons.jsx';
 import UserMenu from './UserMenu.jsx';
@@ -12,13 +12,14 @@ import { useCartCount } from '../services/dealer.js';
 const NAV = [
   { section: 'Overview', items: [{ to: '/', label: 'Dashboard', end: true, icon: LayoutDashboard }] },
   { section: 'Sales', items: [{ to: '/orders', label: 'Orders', icon: ShoppingCart }, { to: '/dealers', label: 'Dealers', icon: Store }, { to: '/catalogue', label: 'Price list', icon: BookOpen }, { to: '/shade-card', label: 'Shade card', icon: Palette }, { to: '/rewards', label: 'Rewards', icon: Gift }] },
-  // Same five pages as the Dealer App. What the Super Admin sets for dealers (prices, shades, rewards) is under Sales.
-  { section: 'Dealer', items: [{ to: '/dealer', label: 'Home', end: true, icon: House }, { to: '/dealer/shop', label: 'Shop', icon: ShoppingBag }, { to: '/dealer/cart', label: 'Cart', icon: ShoppingCart, cart: true }, { to: '/dealer/orders', label: 'Orders', icon: ReceiptText }, { to: '/dealer/profile', label: 'Profile', icon: UserRound }] },
+  // Same pages as the Dealer App, except Profile: dealer details are in Users & access. What the Super Admin sets for dealers (prices, shades, rewards) is under Sales.
+  { section: 'Dealer', items: [{ to: '/dealer', label: 'Home', end: true, icon: House }, { to: '/dealer/shop', label: 'Shop', icon: ShoppingBag }, { to: '/dealer/cart', label: 'Cart', icon: ShoppingCart, cart: true }, { to: '/dealer/orders', label: 'Orders', icon: ReceiptText }] },
   // Same six pages as the Warehouse App. /inventory and /dispatch still open from links elsewhere.
   { section: 'Inventory', items: [{ to: '/warehouse', label: 'Dashboard', end: true, icon: LayoutDashboard }, { to: '/warehouse/finished-goods', label: 'Finished Goods', icon: PaintBucket }, { to: '/warehouse/inward', label: 'Stock Inward', icon: ArrowDownToLine }, { to: '/warehouse/orders', label: 'Sales Orders', icon: ShoppingCart }, { to: '/warehouse/packing', label: 'Packing & Labels', icon: Package }, { to: '/warehouse/dispatch', label: 'Dispatch', icon: Truck }] },
   // Same four pages as the Production App. /requirements, /batches and /transfers still open from links elsewhere.
   { section: 'Production', items: [{ to: '/production', label: 'Home', end: true, icon: House }, { to: '/production/raw-materials', label: 'Raw Materials', icon: FlaskRound }, { to: '/production/batch-cards', label: 'Batch Cards', icon: SquareText }, { to: '/production/runs', label: 'Production', icon: Factory }] },
-  { section: 'Purchase', items: [{ to: '/purchases', label: 'Purchases', icon: IndianRupee }, { to: '/purchase-orders', label: 'Purchase orders', icon: ReceiptText }, { to: '/material-requests', label: 'Material requests', icon: PackageSearch }, { to: '/raw-materials', label: 'Rate list of raw', icon: Package }, { to: '/suppliers', label: 'Suppliers', icon: Factory }] },
+  // Same pages as the Purchase App. Its Profile is in Users & access and its Reports in Reports; Suppliers, which it opens from Purchases, is also here for the ledger.
+  { section: 'Purchase', items: [{ to: '/purchases', label: 'Purchases', icon: IndianRupee }, { to: '/purchase-requirements', label: 'Purchase requirements', icon: Inbox }, { to: '/raw-materials', label: 'Materials', icon: Package }, { to: '/suppliers', label: 'Suppliers', icon: Factory }] },
   { section: 'Administration', items: [{ to: '/reports', label: 'Reports', icon: ChartColumn }, { to: '/users', label: 'Users & access', icon: Users }, { to: '/audit', label: 'Audit log', icon: History }, { to: '/to-confirm', label: 'To confirm', icon: CircleHelp }] },
 ];
 

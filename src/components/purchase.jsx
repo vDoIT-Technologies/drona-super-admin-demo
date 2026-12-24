@@ -14,8 +14,8 @@ const yesterday = () => istDay(Date.now() - 864e5);
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const rate = (v) => (v == null ? '—' : inr.format(v)); // ₹275, ₹247.69
 export const sum = (rows, key) => rows.reduce((a, r) => a + r[key], 0);
-const unitsOf = (m) => (m.ltr_rate && m.unit !== 'ltr' ? [m.unit, 'ltr'] : [m.unit]);
-const listRate = (m, unit) => (unit === m.unit ? m.rate : m.ltr_rate);
+export const unitsOf = (m) => (m.ltr_rate && m.unit !== 'ltr' ? [m.unit, 'ltr'] : [m.unit]);
+export const listRate = (m, unit) => (unit === m.unit ? m.rate : m.ltr_rate);
 
 export const shiftMonth = (month, by) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7); };
 export const monthName = (month, style = 'long') => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', style === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' });
@@ -25,8 +25,8 @@ export const dayLabel = (d) => (d === today() ? 'Today' : d === yesterday() ? 'Y
   : new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', ...(d.startsWith(thisYear()) ? {} : { year: 'numeric' }) }));
 
 // ---------- small pieces ----------
-const GROUP_COLORS = { solvent: '#2f6bbd', binder: '#1f2f63', pigment: '#3b4f8c', additive: '#2557a0', drier: '#18244f', extender: '#737987', silver: '#565c6a', epoxy: '#4f86cf' };
-const PALETTE = Object.values(GROUP_COLORS);
+const GROUP_COLORS = { solvent: '#2f6bbd', binder: '#1f2f63', pigment: '#3b4f8c', additive: '#2557a0', drier: '#18244f', extender: '#737987', silver: '#565c6a', epoxy: '#4f86cf', boxes: '#8a4b1f' };
+const PALETTE = Object.values(GROUP_COLORS).slice(0, 8);
 export const groupColor = (id) => GROUP_COLORS[id] || '#565c6a';
 const nameColor = (name) => PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 const initials = (name) => {
@@ -62,13 +62,13 @@ export function Seg({ options, value, onChange, label }) {
 }
 
 export const Stats = ({ items }) => <div className="pw-stats">{items.map(([label, value]) => <div key={label}><b>{value}</b><span>{label}</span></div>)}</div>;
-const Rows = ({ items }) => <dl className="pw-kv">{items.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+export const Rows = ({ items }) => <dl className="pw-kv">{items.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
 export function PurchaseRow({ p, onClick, byDate }) {
   return (
     <button type="button" className="pw-row" onClick={() => onClick(p)}>
       {!byDate && <Tag name={p.material} group={p.category} />}
-      <span className="t"><b>{byDate ? date(p.date) : p.material}</b><small>{number(p.qty)} {p.unit} × {rate(p.rate)}{p.supplier ? ` · ${nameCase(p.supplier)}` : ''}{p.source === 'po' ? ` · ${p.id}` : ''}</small></span>
+      <span className="t"><b>{byDate ? date(p.date) : p.material}</b><small>{number(p.qty)} {p.unit} × {rate(p.rate)}{p.supplier ? ` · ${nameCase(p.supplier)}` : ''}{p.po_id ? ` · ${p.po_id}` : ''}</small></span>
       <span className="a"><b>{money(p.total)}</b><small>{p.gst_pct ? 'incl. GST' : 'no GST'}</small></span>
     </button>
   );
@@ -89,6 +89,15 @@ export function RateDiff({ paid, list, unit }) {
   const diff = Math.round((paid - list) * 100) / 100;
   if (!diff) return <span className="pw-muted">Same as list rate</span>;
   return <span className={diff > 0 ? 'pw-up' : 'pw-down'}>{diff > 0 ? '+' : '−'}{rate(Math.abs(diff))} vs list rate {rate(list)}/{unit}</span>;
+}
+
+// Copies rows (the first is the heading) so they can be pasted into Excel.
+export function useCopyTable() {
+  const toast = useToast();
+  const cell = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
+  return async (lines) => {
+    try { await navigator.clipboard.writeText(lines.map((l) => l.map(cell).join('\t')).join('\n')); toast('Copied. Paste into Excel.'); } catch { toast('The browser did not allow copying. Use Download.', 'error'); }
+  };
 }
 
 // Deletes a purchase and offers Undo. Resolves to true when it was deleted.
@@ -124,6 +133,7 @@ function Entry({ start, list, suppliers, onClose, onSaved }) {
   const [run, busy] = useAction();
   const m = byId(f.material_id);
   const groupName = (id) => list.groups.find((g) => g.id === id)?.name || id;
+  const forReq = !f.id && start.requirement; // buying for this purchase requirement
 
   if (picking) return <PickMaterial list={list} groupName={groupName} onClose={onClose} onBack={m && (() => setPicking(false))} onPick={(x) => { if (x.id !== f.material_id) set(fresh(x)); setPicking(false); }} />;
 
@@ -137,19 +147,20 @@ function Entry({ start, list, suppliers, onClose, onSaved }) {
     return s.id;
   };
   const save = async () => {
-    const body = { date: f.date, materialId: f.material_id, qty, unit: f.unit, rate: paid, gstPct: f.gst_pct, supplierId: f.supplier_id, billNo: f.bill_no, note: f.note };
+    const body = { date: f.date, materialId: f.material_id, qty, unit: f.unit, rate: paid, gstPct: f.gst_pct, supplierId: f.supplier_id, billNo: f.bill_no, note: f.note, requirementId: forReq ? forReq.id : undefined };
     const done = await run(() => (f.id ? api.put(`/purchase/purchases/${f.id}`, body) : api.post('/purchase/purchases', body)), f.id ? 'Changes saved' : 'Purchase saved');
     if (done) onSaved(f.date);
   };
 
   return (
-    <Modal className="pw" title={f.id ? 'Edit purchase' : 'Purchase details'} subtitle={f.id || 'Step 2 of 2'} onBack={f.id ? undefined : () => setPicking(true)} onClose={onClose}
+    <Modal className="pw" title={f.id ? 'Edit purchase' : 'Purchase details'} subtitle={f.id || forReq?.id || 'Step 2 of 2'} onBack={f.id || forReq ? undefined : () => setPicking(true)} onClose={onClose}
       footer={<Btn kind="ok" icon={Check} disabled={!valid || busy} onClick={save}>{busy ? 'Saving…' : f.id ? 'Save changes' : 'Save purchase'}</Btn>}>
       <div className="pw-mat">
         <Tag name={m.name} group={m.category} />
         <span className="t"><b>{m.name}</b><small>{groupName(m.category)}{m.rate ? ` · ${rate(m.rate)}/${m.unit}` : ''}</small></span>
-        <button type="button" className="pw-link" onClick={() => setPicking(true)}>Change</button>
+        {!forReq && <button type="button" className="pw-link" onClick={() => setPicking(true)}>Change</button>}
       </div>
+      {forReq && <RequirementNote q={forReq} qty={qty} unit={f.unit} left={forReq.left} />}
       <DateField value={f.date} onChange={(d) => set({ date: d })} />
       <div className="pw-two">
         <label className="pw-field"><span>Quantity</span><input type="number" inputMode="decimal" min="0" step="any" placeholder="0" autoFocus value={f.qty} onChange={(e) => set({ qty: e.target.value })} /></label>
@@ -177,6 +188,19 @@ function Entry({ start, list, suppliers, onClose, onSaved }) {
   );
 }
 
+// kg ↔ ltr by the material's two list rates, as the API does.
+export const inUnit = (m, qty, from, to) => (from === to || !m.ltr_rate || !m.rate ? qty : to === 'ltr' ? (qty * m.rate) / m.ltr_rate : (qty * m.ltr_rate) / m.rate);
+
+// What the typed quantity does for the requirement.
+export function RequirementNote({ q, qty, unit, left }) {
+  const after = left - Math.round(inUnit(q, qty, unit, q.unit));
+  return (
+    <p className="pw-for">Buying for requirement {q.id} · {number(left)} {q.unit} still needed
+      <span>{after > 0 ? `${number(after)} ${q.unit} still to buy after this` : after < 0 ? `${number(-after)} ${q.unit} more than required` : 'This covers the full requirement'}</span>
+    </p>
+  );
+}
+
 function PickMaterial({ list, groupName, onPick, onBack, onClose }) {
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('');
@@ -195,15 +219,16 @@ function PickMaterial({ list, groupName, onPick, onBack, onClose }) {
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-function DateField({ value, onChange }) {
+// `min` and `max` limit the days; `quick` is the shortcut beside Today: [label, day].
+export function DateField({ value, onChange, label = 'Date', min = '', max = today(), quick = ['Yesterday', yesterday()] }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(value.slice(0, 7));
   const now = today();
   const [y, mo] = month.split('-').map(Number);
   const pick = (d) => { onChange(d); setOpen(false); };
   return (
-    <div className="pw-field"><span>Date</span>
-      <button type="button" className={`pw-drop${open ? ' open' : ''}`} aria-expanded={open} aria-label={`Date, ${longDate(value)}`} onClick={() => { setMonth(value.slice(0, 7)); setOpen(!open); }}>
+    <div className="pw-field"><span>{label}</span>
+      <button type="button" className={`pw-drop${open ? ' open' : ''}`} aria-expanded={open} aria-label={`${label}, ${longDate(value)}`} onClick={() => { setMonth(value.slice(0, 7)); setOpen(!open); }}>
         <span>{longDate(value)}{value === now ? ' · Today' : ''}</span><Calendar size={20} aria-hidden="true" />
       </button>
       {open && (
@@ -211,24 +236,24 @@ function DateField({ value, onChange }) {
           <div className="head">
             <button type="button" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={20} /></button>
             <b>{monthName(month)}</b>
-            <button type="button" aria-label="Next month" disabled={month >= now.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={20} /></button>
+            <button type="button" aria-label="Next month" disabled={!!max && month >= max.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={20} /></button>
           </div>
           <div className="days">
             {WEEKDAYS.map((d) => <span key={d}>{d}</span>)}
             {Array.from({ length: new Date(y, mo, 0).getDate() }, (_, i) => {
               const d = `${month}-${String(i + 1).padStart(2, '0')}`;
-              return <button type="button" key={d} disabled={d > now} className={`${d === value ? 'on' : ''}${d === now ? ' now' : ''}`} aria-label={longDate(d)} aria-pressed={d === value}
+              return <button type="button" key={d} disabled={(!!max && d > max) || d < min} className={`${d === value ? 'on' : ''}${d === now ? ' now' : ''}`} aria-label={longDate(d)} aria-pressed={d === value}
                 style={i ? undefined : { gridColumnStart: new Date(y, mo - 1, 1).getDay() + 1 }} onClick={() => pick(d)}>{i + 1}</button>;
             })}
           </div>
-          <div className="pw-pair"><Btn kind="ghost" onClick={() => pick(yesterday())}>Yesterday</Btn><Btn onClick={() => pick(now)}>Today</Btn></div>
+          <div className="pw-pair"><Btn kind="ghost" onClick={() => pick(quick[1])}>{quick[0]}</Btn><Btn onClick={() => pick(now)}>Today</Btn></div>
         </div>
       )}
     </div>
   );
 }
 
-function SupplierField({ suppliers, value, onChange, onAdd }) {
+export function SupplierField({ suppliers, value, onChange, onAdd }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const box = useRef(null);
@@ -293,14 +318,16 @@ export function PurchaseView({ p, groupName, onClose, onForm, onDelete }) {
     );
   }
   return (
-    <Modal className="pw" title={direct ? 'Purchase' : 'Purchase order'} subtitle={p.id} onClose={onClose}>
+    <Modal className="pw" title={p.source === 'po' ? 'Purchase order' : 'Purchase'} subtitle={p.id} onClose={onClose}>
       <div className="pw-who"><Tag name={p.material} group={p.category} /><span className="t"><b>{p.material}</b><small>{groupName(p.category)}</small></span></div>
       <div className="pw-big"><b>{rate(p.total)}</b><small>{date(p.date)}</small></div>
       <Rows items={[
         ['Quantity', `${number(p.qty)} ${p.unit}`], ['Rate', `${rate(p.rate)} / ${p.unit}`], ['Against list rate', <RateDiff paid={p.rate} list={p.list_rate} unit={p.unit} />],
         ['Amount', rate(p.amount)], ['GST', p.gst_pct ? `${p.gst_pct}% · ${rate(p.total - p.amount)}` : 'None'],
         ['Supplier', nameCase(p.supplier) || '—'], ['Bill no.', p.bill_no || '—'], ['Note', p.note || '—'],
-        [direct ? 'Entry no.' : 'Purchase order', direct ? p.id : <Link to={`/purchase-orders/${p.id}`}>{p.id}</Link>],
+        ...(p.requirement_id ? [['Requirement', p.requirement_id]] : []),
+        ...(p.po_id ? [['Purchase order', <Link to={`/purchase-orders/${p.po_id}`}>{p.po_id}</Link>]] : []),
+        ...(p.source === 'po' ? [] : [['Order no.', p.id]]),
       ]} />
       <Btn kind="ok" icon={RotateCw} onClick={() => onForm(again)}>Buy again</Btn>
       {direct && <div className="pw-pair"><Btn kind="ghost" icon={Trash2} onClick={() => setSure(true)}>Delete</Btn><Btn icon={Pencil} onClick={() => onForm(edit)}>Edit</Btn></div>}

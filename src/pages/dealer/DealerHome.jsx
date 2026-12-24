@@ -21,7 +21,7 @@ function Home({ d }) {
       <SearchBar t={t} value="" onChange={(q) => q.trim() && nav(`/dealer/shop?q=${encodeURIComponent(q)}`)} />
       <div className="dl-popular"><span>{t.popular}</span>{POPULAR.map(([en, hi]) => <Link key={en} to={`/dealer/shop?q=${en}`}>{lang === 'hi' ? hi : en}</Link>)}</div>
       {tier && (
-        <Link className="dl-level" to="/dealer/profile/level">
+        <Link className="dl-level" to="/dealer/level">
           <Medal tier={tier} />
           <span className="t"><small>{t.myLevel}</small><strong>{tierName(tier, t)}</strong><span className="dl-bar"><b style={{ width: `${done}%` }} /></span>
             <small>{next ? <>{t.moreTo(round(next.min_purchase - purchases))} <b>{tierName(next, t)}</b></> : t.top}</small></span>

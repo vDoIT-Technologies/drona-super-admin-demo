@@ -1,5 +1,6 @@
 import { all, get, run } from './db.js';
 import { HttpError } from './http.js';
+import { checkRawStock } from './requirements.js';
 
 // "4 L / 5 Kg" → "4L", "500 ml" → "500ml" (to match the dealer pack sizes and packaging boxes).
 export function shortPackSize(size) {
@@ -110,4 +111,5 @@ export function changeRawStock(plant, materialId, delta, { kind, ref, note, user
   );
   const m = get('SELECT name, unit FROM raw_materials WHERE id = ?', materialId);
   logMovement({ kind, ref, item: m?.name ?? String(materialId), location: `Plant ${plant}`, qty: delta, unit: m?.unit, note, userId });
+  if (delta < 0) checkRawStock(plant, materialId);
 }

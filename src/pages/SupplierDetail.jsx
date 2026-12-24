@@ -58,7 +58,7 @@ function Body({ s, reload }) {
     if (po) nav(`/purchase-orders/${po.id}`);
   };
 
-  const short = s.shortages[f.plant];
+  const short = s.shortages[f.plant] || {};
   const words = q.trim().toLowerCase();
   const input = (m, key, label, step) => (
     <input className="input qty" type="number" min="0" step={step} aria-label={`${label} of ${m.name}`} disabled={!s.active}
@@ -115,7 +115,7 @@ function Body({ s, reload }) {
                 </div>
               ))}
               {mr && <Note tone={covered ? 'info' : 'warn'}>{covered ? `For Production request ${mr.id}.` : `${mr.id} stays open: not all of its materials are in this order.`}</Note>}
-              <Field label="Deliver to"><select className="input" disabled={!!mr} value={f.plant} onChange={(e) => setF({ ...f, plant: e.target.value })}><option value="A">Plant A · Resin</option><option value="B">Plant B · Paint</option></select></Field>
+              <Field label="Deliver to"><select className="input" disabled={!!mr} value={f.plant} onChange={(e) => setF({ ...f, plant: e.target.value })}><option value="A">Plant A · Resin</option><option value="B">Plant B · Paint</option><option value="W">Warehouse · Boxes</option></select></Field>
               <Field label="Committed date"><input className="input" type="date" value={f.committedDate} onChange={(e) => setF({ ...f, committedDate: e.target.value })} /></Field>
               <Field label="Negotiation notes"><input className="input" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
               <div>

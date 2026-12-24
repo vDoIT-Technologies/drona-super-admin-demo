@@ -2,10 +2,29 @@ import { Router } from '../express.js';
 import { all, get, run, tx, nextId, parseJson } from '../lib/db.js';
 import { HttpError, notFound, orderBy, paging, requireFields, oneOf, toCsv } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
-import { APPS, GST_RATE, ORDER_STATUS, PAYMENT_MODES, DELIVERY_DESTINATIONS } from '../lib/constants.js';
+import { APPS, GST_RATE, ORDER_STATUS, PAYMENT_MODES, DELIVERY_DESTINATIONS, SALES_STATUS, RUPEES_PER_REWARD_POINT } from '../lib/constants.js';
+import { dealerTier } from './rewards.js';
 import { availableFor, reserveLine, releaseOrderReservations, issueReservedStock } from '../lib/stock.js';
 
 const r = Router();
+const salesStatus = (status) => Object.keys(SALES_STATUS).find((k) => SALES_STATUS[k].includes(status));
+const inList = (list) => list.map((x) => `'${x}'`).join(', ');
+
+// Order Tracking of the Sales App has nine stages. LAST is the last one completed at each status.
+// An order reaches the Sales office as it is placed, and the warehouse as it is approved.
+const LAST = { Placed: 1, 'On Hold': 1, 'Changes Requested': 1, Rejected: 1, Approved: 3, Reserved: 4, Packed: 5, Dispatched: 6, 'In Transit': 7, Delivered: 8, Closed: 8 };
+const STAGE_EVENTS = ['Placed', 'Placed', 'Approved', 'Approved', 'Reserved', 'Packed', 'Dispatched', 'In Transit', 'Delivered'];
+const SHORT_NOTE = "e.status IS NULL AND e.note LIKE 'Reserved %Short:%'";
+
+// The columns of the Sales App's order list. Used by the dealer page too.
+export const orderRows = (rest, ...params) => all(
+  `SELECT o.*, d.account_name AS dealer_name, d.group_name, d.city, s.vehicle_or_transporter AS transporter, s.vehicle_no, s.dispatched_at, s.delivered_at, s.proof_of_delivery,
+     (SELECT COUNT(*) FROM order_lines l WHERE l.order_id = o.id) AS line_count,
+     (SELECT COALESCE(SUM(l.qty), 0) FROM order_lines l WHERE l.order_id = o.id) AS qty,
+     (SELECT COUNT(*) FROM order_lines l WHERE l.order_id = o.id AND l.reserved_qty < l.qty) AS short_lines,
+     EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND ${SHORT_NOTE}) AS stock_checked
+   FROM orders o JOIN dealers d ON d.id = o.dealer_id LEFT JOIN shipments s ON s.order_id = o.id ${rest}`, ...params,
+).map((o) => ({ ...o, sales_status: salesStatus(o.status), is_new: o.status === 'Placed' && !o.seen, stage: LAST[o.status], shortage: o.status === 'Approved' && o.short_lines > 0 && !!o.stock_checked }));
 
 const addEvent = (orderId, status, app, note, userId) =>
   run('INSERT INTO order_events (order_id, status, app, note, user_id) VALUES (?, ?, ?, ?, ?)', orderId, status, app, note ?? null, userId ?? null);
@@ -15,12 +34,13 @@ const setStatus = (orderId, status) =>
 
 function loadOrder(id) {
   const order = get(
-    `SELECT o.*, d.account_name AS dealer_name, d.group_name, d.state, d.city
+    `SELECT o.*, d.account_name AS dealer_name, d.group_name, d.state, d.city, d.contact_person, d.phone, d.gstin, d.status AS dealer_status
      FROM orders o JOIN dealers d ON d.id = o.dealer_id WHERE o.id = ?`, id,
   );
   if (!order) notFound('Order');
   order.lines = all(
-    `SELECT l.*, i.name AS item_name, pr.brand, pr.title AS range_title
+    `SELECT l.*, i.name AS item_name, pr.brand, pr.title AS range_title,
+       (SELECT price FROM pack_prices x WHERE x.item_code = l.item_code AND x.size = l.pack_size) AS list_price
      FROM order_lines l JOIN price_items i ON i.code = l.item_code JOIN product_ranges pr ON pr.id = i.range_id
      WHERE l.order_id = ? ORDER BY l.id`, id,
   ).map((l) => ({ ...l, available: availableFor(l.item_code, l.shade, l.pack_size), amount: l.qty * l.unit_price }));
@@ -35,6 +55,17 @@ function loadOrder(id) {
   order.shortages = order.lines
     .filter((l) => l.reserved_qty < l.qty)
     .map((l) => ({ lineId: l.id, item_code: l.item_code, shade: l.shade, pack_size: l.pack_size, short: l.qty - l.reserved_qty }));
+  order.sales_status = salesStatus(order.status);
+  order.stage = LAST[order.status];
+  const lastEvent = (status) => order.events.findLast((e) => e.status === status);
+  order.log = STAGE_EVENTS.map((e, i) => (i > order.stage ? null : (lastEvent(e) || (e === 'In Transit' && lastEvent('Delivered')))?.created_at ?? null));
+  order.approved_by = order.stage >= 2 ? lastEvent('Approved')?.user_name ?? null : null;
+  const rejected = order.status === 'Rejected' && lastEvent('Rejected');
+  order.rejected = rejected ? { reason: rejected.note, at: rejected.created_at, by: rejected.user_name } : null;
+  const checked = order.events.some((e) => !e.status && /^Reserved .*Short:/.test(e.note || ''));
+  order.shortage = order.status === 'Approved' && checked && order.shortages.length > 0;
+  order.reward = dealerTier(order.dealer_id);
+  order.points = Math.floor(order.subtotal / RUPEES_PER_REWARD_POINT); // what it earns when delivered
   return order;
 }
 
@@ -48,46 +79,79 @@ r.get('/meta', (_req, res) => {
   res.json({ statuses: ORDER_STATUS, paymentModes: PAYMENT_MODES, destinations: DELIVERY_DESTINATIONS, gstRate: GST_RATE });
 });
 
+// Sales App notifications, read from the order events.
+const NOTIFY = `CASE WHEN ${SHORT_NOTE} THEN 'short' WHEN e.status = 'Placed' AND o.source = 'Sales Office' THEN 'await' WHEN e.status = 'Placed' THEN 'new'
+  WHEN e.status IN ('Approved', 'Packed', 'Dispatched', 'Delivered') THEN lower(e.status) END`;
+r.get('/notifications', (_req, res) => {
+  res.json(all(`SELECT * FROM (SELECT e.id, e.order_id, e.created_at, e.is_read, e.note, d.account_name AS dealer_name, ${NOTIFY} AS type
+    FROM order_events e JOIN orders o ON o.id = e.order_id JOIN dealers d ON d.id = o.dealer_id) WHERE type IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 60`));
+});
+r.post('/notifications/read', (req, res) => {
+  if (req.body.id) run('UPDATE order_events SET is_read = 1 WHERE id = ?', Number(req.body.id)); else run('UPDATE order_events SET is_read = 1');
+  res.json({ ok: true });
+});
+r.get('/summary', (_req, res) => {
+  const count = (where) => get(`SELECT COUNT(*) AS n FROM orders WHERE ${where}`).n;
+  res.json({
+    fresh: count("status = 'Placed' AND seen = 0"),
+    byStatus: Object.fromEntries(Object.entries(SALES_STATUS).map(([k, list]) => [k, count(`status IN (${inList(list)})`)])),
+    activeDealers: get("SELECT COUNT(*) AS n FROM dealers WHERE status = 'Active'").n, dealers: get('SELECT COUNT(*) AS n FROM dealers').n,
+    recent: orderRows('ORDER BY o.created_at DESC, o.id DESC LIMIT 6'),
+  });
+});
+
 r.get('/', (req, res) => {
-  const { status, dealerId, q, from, to } = req.query;
+  const { status, stage, dealerId, q, from, to } = req.query;
   const where = [];
   const params = [];
   if (status) { where.push('o.status = ?'); params.push(status); }
   if (dealerId) { where.push('o.dealer_id = ?'); params.push(Number(dealerId)); }
-  if (q) { where.push('(o.id LIKE ? OR d.account_name LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
-  if (from) { where.push('date(o.created_at) >= date(?)'); params.push(from); }
-  if (to) { where.push('date(o.created_at) <= date(?)'); params.push(to); }
+  if (q) { where.push('(o.id LIKE ? OR d.account_name LIKE ? OR d.contact_person LIKE ? OR d.city LIKE ? OR o.source LIKE ?)'); params.push(...Array(5).fill(`%${q}%`)); }
+  if (from) { where.push('o.order_date >= ?'); params.push(from); }
+  if (to) { where.push('o.order_date <= ?'); params.push(to); }
+  // Counts on the status buttons follow the search and dates, but not the chosen status.
+  const found = all(`SELECT o.status, COUNT(*) AS n FROM orders o JOIN dealers d ON d.id = o.dealer_id ${where.length ? `WHERE ${where.join(' AND ')}` : ''} GROUP BY o.status`, ...params);
+  if (stage) where.push(`o.status IN (${inList(SALES_STATUS[oneOf(stage, Object.keys(SALES_STATUS), 'Status')])})`);
+  if (req.query.fresh === '1') where.push("o.status = 'Placed' AND o.seen = 0");
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const base = `FROM orders o JOIN dealers d ON d.id = o.dealer_id ${w}`;
   const sort = orderBy(req.query, {
-    id: 'o.id', dealer_name: 'd.account_name', group_name: 'd.group_name', status: 'o.status', payment_mode: 'o.payment_mode', total: 'o.total', created_at: 'o.created_at',
+    id: 'o.id', dealer_name: 'd.account_name', group_name: 'd.group_name', status: 'o.status', payment_mode: 'o.payment_mode', total: 'o.total', created_at: 'o.created_at', order_date: 'o.order_date', source: 'o.source',
+    qty: '(SELECT SUM(l.qty) FROM order_lines l WHERE l.order_id = o.id)',
     line_count: '(SELECT COUNT(*) FROM order_lines l WHERE l.order_id = o.id)',
   }, 'o.created_at DESC', 'o.id DESC');
   if (req.query.format === 'csv') {
     const rows = all(`SELECT o.*, d.account_name AS dealer_name, d.group_name ${base} ORDER BY ${sort}`, ...params);
     res.type('text/csv').attachment('orders.csv').send(toCsv(rows, [
-      { label: 'Order', key: 'id' }, { label: 'Dealer', key: 'dealer_name' }, { label: 'Salesperson', key: 'group_name' },
-      { label: 'Status', key: 'status' }, { label: 'Payment', key: 'payment_mode' }, { label: 'Subtotal', key: 'subtotal' },
+      { label: 'Order ID', key: 'id' }, { label: 'Order date', key: 'order_date' }, { label: 'Source', key: 'source' }, { label: 'Dealer', key: 'dealer_name' }, { label: 'Salesperson', key: 'group_name' },
+      { label: 'Status', value: (o) => salesStatus(o.status) }, { label: 'Step', key: 'status' }, { label: 'Payment', value: (o) => o.payment_terms || o.payment_mode }, { label: 'Subtotal', key: 'subtotal' },
       { label: 'GST', key: 'gst' }, { label: 'Total', key: 'total' }, { label: 'Placed', key: 'created_at' },
     ]));
     return;
   }
   const { limit, offset, page, pageSize } = paging(req.query);
   const total = get(`SELECT COUNT(*) AS n ${base}`, ...params).n;
-  const rows = all(
-    `SELECT o.*, d.account_name AS dealer_name, d.group_name,
-       (SELECT COUNT(*) FROM order_lines l WHERE l.order_id = o.id) AS line_count,
-       (SELECT COUNT(*) FROM order_lines l WHERE l.order_id = o.id AND l.reserved_qty < l.qty) AS short_lines
-     ${base} ORDER BY ${sort} LIMIT ? OFFSET ?`, ...params, limit, offset,
-  );
+  const rows = orderRows(`${w} ORDER BY ${sort} LIMIT ? OFFSET ?`, ...params, limit, offset);
   const counts = Object.fromEntries(all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status').map((x) => [x.status, x.n]));
-  res.json({ rows, total, page, pageSize, counts });
+  const stages = Object.fromEntries(Object.entries(SALES_STATUS).map(([k, list]) => [k, found.filter((x) => list.includes(x.status)).reduce((n, x) => n + x.n, 0)]));
+  res.json({ rows, total, page, pageSize, counts, stages });
 });
 
 r.get('/:id', (req, res) => res.json(loadOrder(req.params.id)));
 
+// Opening a new order takes away its NEW mark and reads its notification.
+r.post('/:id/seen', (req, res) => {
+  run('UPDATE orders SET seen = 1 WHERE id = ?', req.params.id);
+  run("UPDATE order_events SET is_read = 1 WHERE order_id = ? AND status = 'Placed'", req.params.id);
+  res.json({ ok: true });
+});
+
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+
 // Record an order for a dealer. Existing dealer orders arrive on WhatsApp (ERP deck, Scope);
-// in the target flow the Dealer App submits orders to this same endpoint.
+// in the target flow the Dealer App submits orders to this same endpoint. Orders from the Sales office may change a
+// price, and carry the dates and payment terms of the Sales App's form.
 r.post('/', (req, res) => {
   requireFields(req.body, ['dealerId', 'lines']);
   const { dealerId, lines, paymentMode, deliveryAddress, notes, app } = req.body;
@@ -95,6 +159,12 @@ r.post('/', (req, res) => {
   if (!dealer) notFound('Dealer');
   if (!Array.isArray(lines) || !lines.length) throw new HttpError(400, 'Add at least one product line');
   if (paymentMode) oneOf(paymentMode, PAYMENT_MODES, 'Payment mode');
+  const office = !!app && app !== APPS.DEALER;
+  if (office && dealer.status !== 'Active') throw new HttpError(409, `${dealer.account_name} is not active`);
+  const orderDate = (office && req.body.orderDate) || todayIST();
+  const expected = (office && req.body.expectedDate) || null;
+  if (!isDay(orderDate) || (expected && !isDay(expected))) throw new HttpError(400, 'Enter a valid date');
+  if (expected && expected < orderDate) throw new HttpError(400, 'Expected delivery must be on or after the order date');
 
   const id = tx(() => {
     const orderId = nextId('order', 'ORD');
@@ -104,14 +174,17 @@ r.post('/', (req, res) => {
       if (!(qty > 0)) throw new HttpError(400, 'Quantity must be at least 1');
       const price = get('SELECT price FROM pack_prices WHERE item_code = ? AND size = ?', l.itemCode, l.packSize);
       if (!price) throw new HttpError(400, `No price for ${l.itemCode} in pack ${l.packSize}`);
-      subtotal += qty * price.price;
-      return { ...l, qty, unitPrice: price.price };
+      const unitPrice = office && l.unitPrice !== undefined ? Number(l.unitPrice) : price.price;
+      if (!(unitPrice > 0)) throw new HttpError(400, 'Enter a price');
+      subtotal += qty * unitPrice;
+      return { ...l, qty, unitPrice };
     });
     const gst = Math.round(subtotal * GST_RATE * 100) / 100;
     run(
-      `INSERT INTO orders (id, dealer_id, status, payment_mode, delivery_address, subtotal, gst, total, notes)
-       VALUES (?, ?, 'Placed', ?, ?, ?, ?, ?, ?)`,
-      orderId, dealer.id, paymentMode ?? null, deliveryAddress || dealer.address || null, subtotal, gst, subtotal + gst, notes ?? null,
+      `INSERT INTO orders (id, dealer_id, status, payment_mode, delivery_address, subtotal, gst, total, notes, source, order_date, expected_date, payment_terms, seen)
+       VALUES (?, ?, 'Placed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      orderId, dealer.id, paymentMode ?? null, deliveryAddress || dealer.delivery_address || dealer.address || null, subtotal, gst, subtotal + gst, notes ?? null,
+      office ? 'Sales Office' : 'Dealer App', orderDate, expected, (office && req.body.paymentTerms) || null, office ? 1 : 0,
     );
     for (const l of priced) {
       run(
@@ -137,6 +210,8 @@ r.post('/:id/decision', (req, res) => {
   if (status !== 'Approved' && !req.body.note) throw new HttpError(400, 'Add a note for the dealer');
   tx(() => {
     setStatus(order.id, status);
+    run('UPDATE orders SET seen = 1 WHERE id = ?', order.id);
+    if (status === 'Approved' && req.body.note) run('UPDATE orders SET sales_remarks = ? WHERE id = ?', req.body.note, order.id);
     addEvent(order.id, status, APPS.SALES, status === 'Approved' ? `Approved and forwarded to ${APPS.INVENTORY}${req.body.note ? ` · ${req.body.note}` : ''}` : req.body.note, req.user.id);
     audit(req.user, `Order ${status.toLowerCase()}`, 'order', order.id, req.body.note);
   });
@@ -202,12 +277,12 @@ r.post('/:id/dispatch', (req, res) => {
   tx(() => {
     issueReservedStock(order.id, req.user.id);
     run(
-      `INSERT INTO shipments (order_id, vehicle_or_transporter, invoice_no, shipment_ref, destination_type, destination, dispatched_at)
-       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-       ON CONFLICT(order_id) DO UPDATE SET vehicle_or_transporter = excluded.vehicle_or_transporter, invoice_no = excluded.invoice_no,
+      `INSERT INTO shipments (order_id, vehicle_or_transporter, vehicle_no, invoice_no, shipment_ref, destination_type, destination, dispatched_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(order_id) DO UPDATE SET vehicle_or_transporter = excluded.vehicle_or_transporter, vehicle_no = excluded.vehicle_no, invoice_no = excluded.invoice_no,
          shipment_ref = excluded.shipment_ref, destination_type = excluded.destination_type, destination = excluded.destination,
          dispatched_at = excluded.dispatched_at`,
-      order.id, req.body.vehicleOrTransporter, req.body.invoiceNo, req.body.shipmentRef ?? null,
+      order.id, req.body.vehicleOrTransporter, req.body.vehicleNo || null, req.body.invoiceNo, req.body.shipmentRef ?? null,
       req.body.destinationType, req.body.destination || order.delivery_address || null,
     );
     setStatus(order.id, 'Dispatched');

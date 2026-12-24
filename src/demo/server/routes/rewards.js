@@ -2,27 +2,31 @@ import { Router } from '../express.js';
 import { all, get, run, tx } from '../lib/db.js';
 import { HttpError, notFound, requireFields, oneOf } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
-import { REWARD_TYPES, REWARD_CLAIM_STATUS } from '../lib/constants.js';
+import { REWARD_TYPES, REWARD_CLAIM_STATUS, RUPEES_PER_REWARD_POINT } from '../lib/constants.js';
 
 const r = Router();
 
 // Eligible purchases: orders that reached Delivered or Closed (ERP deck: "Eligible order — check completion / payment rule").
 // The exact eligibility, calculation and expiry rules are still to be confirmed with the client.
+// A dealer's opening points were earned before this data (Sales App prototype). They count at the same rate, so
+// points and purchases always give the same level.
 export function dealerTier(dealerId) {
-  const purchases = get(
-    "SELECT COALESCE(SUM(subtotal), 0) AS v FROM orders WHERE dealer_id = ? AND status IN ('Delivered', 'Closed')", dealerId,
-  ).v;
+  const opening = get('SELECT opening_points AS v FROM dealers WHERE id = ?', dealerId)?.v ?? 0;
+  const delivered = all("SELECT id, subtotal FROM orders WHERE dealer_id = ? AND status IN ('Delivered', 'Closed') ORDER BY created_at DESC", dealerId)
+    .map((o) => ({ id: o.id, subtotal: o.subtotal, points: Math.floor(o.subtotal / RUPEES_PER_REWARD_POINT) }));
+  const purchases = opening * RUPEES_PER_REWARD_POINT + delivered.reduce((a, o) => a + o.subtotal, 0);
+  const points = opening + delivered.reduce((a, o) => a + o.points, 0);
   const tiers = all('SELECT * FROM reward_tiers ORDER BY sort');
   const current = [...tiers].reverse().find((t) => purchases >= t.min_purchase) || null;
   const next = tiers.find((t) => t.min_purchase > purchases) || null;
-  return { purchases, tier: current, next, toNext: next ? next.min_purchase - purchases : 0 };
+  return { purchases, points, opening, earned: delivered, tier: current, next, toNext: next ? next.min_purchase - purchases : 0 };
 }
 
 r.get('/tiers', (_req, res) => {
   const tiers = all('SELECT * FROM reward_tiers ORDER BY sort').map((t) => ({
     ...t, benefits: all('SELECT * FROM reward_benefits WHERE tier_id = ? ORDER BY id', t.id),
   }));
-  res.json({ tiers, types: REWARD_TYPES, claimStatuses: REWARD_CLAIM_STATUS });
+  res.json({ tiers, rupeesPerPoint: RUPEES_PER_REWARD_POINT, types: REWARD_TYPES, claimStatuses: REWARD_CLAIM_STATUS });
 });
 
 r.put('/tiers/:id', (req, res) => {
@@ -115,10 +119,9 @@ for (const [action, step] of Object.entries(claimSteps)) {
 // Dealers ranked by eligible purchases, with their level.
 r.get('/dealers', (_req, res) => {
   const rows = all(
-    `SELECT d.id, d.account_name, d.group_name, COALESCE(SUM(o.subtotal), 0) AS purchases
-     FROM dealers d JOIN orders o ON o.dealer_id = d.id AND o.status IN ('Delivered', 'Closed')
-     GROUP BY d.id ORDER BY purchases DESC LIMIT 200`,
-  ).map((d) => ({ ...d, ...dealerTier(d.id) }));
+    `SELECT id, account_name, group_name, city FROM dealers d WHERE opening_points > 0
+       OR EXISTS (SELECT 1 FROM orders o WHERE o.dealer_id = d.id AND o.status IN ('Delivered', 'Closed'))`,
+  ).map((d) => ({ ...d, ...dealerTier(d.id) })).sort((a, b) => b.points - a.points);
   res.json(rows);
 });
 

@@ -30,7 +30,7 @@ function Body({ d }) {
         <Stat icon={ShoppingCart} tint="green" label="Orders today" value={d.orders.today} hint={money(d.orders.valueToday)} to="/orders" />
         <Stat icon={FlaskConical} tint="purple" label="Batches in production" value={d.production.inProduction} hint={`${d.production.waitingMaterials} waiting for materials`} to="/batches" />
         <Stat icon={Microscope} tint="blue" label="Quality testing · rework" value={`${d.production.qualityTesting} · ${d.production.rework}`} to="/batches?status=Quality Testing" />
-        <Stat icon={ReceiptText} tint="purple" label="Purchase orders to approve" value={d.purchase.posToApprove} hint={d.purchase.aboveListRate ? `${d.purchase.aboveListRate} above list rate` : `${d.purchase.openMaterialRequests} open material requests`} to="/purchase-orders?status=Created" />
+        <Stat icon={ReceiptText} tint="purple" label="Purchase orders to approve" value={d.purchase.posToApprove} hint={d.purchase.aboveListRate ? `${d.purchase.aboveListRate} above list rate` : `${d.purchase.openMaterialRequests} open material requests`} to="/purchase-requirements?tab=po" />
       </div>
 
       <div className="grid grid-side">

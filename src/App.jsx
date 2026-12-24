@@ -31,11 +31,10 @@ import SalesOrders from './pages/warehouse/SalesOrders.jsx';
 import Packing from './pages/warehouse/Packing.jsx';
 import WarehouseDispatch from './pages/warehouse/WarehouseDispatch.jsx';
 import Transfers from './pages/Transfers.jsx';
+import PurchaseRequirements from './pages/PurchaseRequirements.jsx';
 import Purchases from './pages/Purchases.jsx';
-import PurchaseOrders from './pages/PurchaseOrders.jsx';
 import PurchaseOrderDetail from './pages/PurchaseOrderDetail.jsx';
 import NewPurchaseOrder from './pages/NewPurchaseOrder.jsx';
-import MaterialRequests from './pages/MaterialRequests.jsx';
 import RawMaterials from './pages/RawMaterials.jsx';
 import Suppliers from './pages/Suppliers.jsx';
 import SupplierDetail from './pages/SupplierDetail.jsx';
@@ -44,7 +43,7 @@ import DealerHome from './pages/dealer/DealerHome.jsx';
 import DealerShop, { DealerCategory, DealerRange } from './pages/dealer/DealerShop.jsx';
 import DealerCart from './pages/dealer/DealerCart.jsx';
 import DealerOrders, { DealerOrder } from './pages/dealer/DealerOrders.jsx';
-import DealerProfile, { DealerLevel } from './pages/dealer/DealerProfile.jsx';
+import DealerLevel from './pages/dealer/DealerLevel.jsx';
 import Users from './pages/Users.jsx';
 import Reports from './pages/Reports.jsx';
 import Profile from './pages/Profile.jsx';
@@ -77,8 +76,7 @@ export default function App() {
         <Route path="dealer/cart" element={<DealerCart />} />
         <Route path="dealer/orders" element={<DealerOrders />} />
         <Route path="dealer/orders/:id" element={<DealerOrder />} />
-        <Route path="dealer/profile" element={<DealerProfile />} />
-        <Route path="dealer/profile/level" element={<DealerLevel />} />
+        <Route path="dealer/level" element={<DealerLevel />} />
         <Route path="inventory" element={<Inventory />} />
         <Route path="dispatch" element={<Dispatch />} />
         <Route path="warehouse" element={<WarehouseHome />} />
@@ -97,10 +95,11 @@ export default function App() {
         <Route path="batches/:id" element={<BatchDetail />} />
         <Route path="transfers" element={<Transfers />} />
         <Route path="purchases" element={<Purchases />} />
-        <Route path="purchase-orders" element={<PurchaseOrders />} />
+        <Route path="purchase-requirements" element={<PurchaseRequirements />} />
+        <Route path="purchase-orders" element={<Navigate to="/purchase-requirements?tab=po" replace />} />
         <Route path="purchase-orders/new" element={<NewPurchaseOrder />} />
         <Route path="purchase-orders/:id" element={<PurchaseOrderDetail />} />
-        <Route path="material-requests" element={<MaterialRequests />} />
+        <Route path="material-requests" element={<Navigate to="/purchase-requirements" replace />} />
         <Route path="raw-materials" element={<RawMaterials />} />
         <Route path="suppliers" element={<Suppliers />} />
         <Route path="suppliers/:id" element={<SupplierDetail />} />

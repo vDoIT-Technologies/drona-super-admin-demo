@@ -3,6 +3,7 @@ import { all, get, run, tx, nextId } from '../lib/db.js';
 import { HttpError, notFound, requireFields, oneOf, toCsv } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { APPS, PACKAGING_BOX_SIZES, PLANTS, WAREHOUSE } from '../lib/constants.js';
+import { checkBoxStock, checkRawStock } from '../lib/requirements.js';
 import { addFinishedGoods, changeRawStock, logMovement, skuLabel } from '../lib/stock.js';
 
 const r = Router();
@@ -144,6 +145,7 @@ r.put('/boxes/:size', (req, res) => {
       `INSERT INTO packaging_boxes (size, qty, reorder_level) VALUES (?, 0, ?)
        ON CONFLICT(size) DO UPDATE SET reorder_level = excluded.reorder_level`, size, level,
     );
+    checkBoxStock(size);
     audit(req.user, 'Box reorder level set', 'packaging_box', size, { reorderLevel: level }, APPS.INVENTORY);
   });
   res.json(get('SELECT * FROM packaging_boxes WHERE size = ?', size));
@@ -159,6 +161,7 @@ r.post('/boxes/:size/adjust', (req, res) => {
   tx(() => {
     run(`INSERT INTO packaging_boxes (size, qty) VALUES (?, ?) ON CONFLICT(size) DO UPDATE SET qty = qty + excluded.qty`, size, delta);
     logMovement({ kind: delta > 0 ? 'Boxes received' : 'Boxes used', item: `Packaging box ${size}`, location: WAREHOUSE, qty: delta, unit: 'boxes', note: req.body.reason, userId: req.user.id });
+    if (delta < 0) checkBoxStock(size);
     audit(req.user, 'Packaging boxes adjusted', 'packaging_box', size, { delta, reason: req.body.reason }, APPS.INVENTORY);
   });
   res.json(get('SELECT * FROM packaging_boxes WHERE size = ?', size));
@@ -188,6 +191,7 @@ r.put('/raw/threshold', (req, res) => {
        ON CONFLICT(plant, material_id) DO UPDATE SET reorder_level = excluded.reorder_level`,
       req.body.plant, Number(req.body.materialId), level,
     );
+    checkRawStock(req.body.plant, Number(req.body.materialId));
     audit(req.user, 'Raw material reorder level set', 'raw_stock', `${req.body.plant}/${req.body.materialId}`, { reorderLevel: level });
   });
   res.json({ ok: true });

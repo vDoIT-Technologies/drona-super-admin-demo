@@ -19,7 +19,7 @@ export default function RawMaterials() {
 
   return (
     <div className="pw">
-      <PageHeader title="Rate list" subtitle={`Raw materials${asOf ? ` · ${asOf}` : ''}`}
+      <PageHeader title="Materials" subtitle={`Rate list of raw materials${asOf ? ` · ${asOf}` : ''}`}
         actions={<>
           <Button onClick={() => downloadCsv('/purchase/materials', 'rate-list-of-raw.csv')}>Export CSV</Button>
           <Button onClick={() => setModal({ kind: 'import' })}>Upload rate list</Button>

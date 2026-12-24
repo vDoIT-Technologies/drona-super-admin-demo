@@ -114,7 +114,7 @@ const TONES = {
   Requested: 'blue',
   // purchase
   'Sent to Purchase': 'blue', 'Approved by Purchase': 'teal', 'PO Raised': 'indigo', Received: 'green',
-  'Sent to Supplier': 'indigo', Cancelled: 'grey',
+  'Sent to Supplier': 'indigo', Cancelled: 'grey', 'To approve': 'amber', Ordered: 'blue', 'Part received': 'amber', 'Closed short': 'grey',
 };
 export function Badge({ children, tone }) {
   return <span className={`badge badge-${tone || TONES[children] || 'grey'}`}>{children}</span>;

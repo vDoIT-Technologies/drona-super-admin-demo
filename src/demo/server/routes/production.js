@@ -6,6 +6,7 @@ import {
   APPS, PLANTS, BATCH_STATUS, BATCH_CARD_SECTIONS, BATCH_TIMINGS, QC_PARAMETERS_PAINT, QC_PARAMETERS_RESIN,
   QC_DECISIONS, REQUIREMENT_STATUS, REQUIREMENT_SOURCES,
 } from '../lib/constants.js';
+import { addRequestRequirements } from '../lib/requirements.js';
 import { rawQty, changeRawStock, packLitres } from '../lib/stock.js';
 
 const r = Router();
@@ -209,6 +210,7 @@ r.post('/batches/:id/request-materials', (req, res) => {
     run("INSERT INTO material_requests (id, plant, batch_id, status, created_by, history) VALUES (?, ?, ?, 'Sent to Purchase', ?, ?)",
       mrId, b.plant, b.id, req.user.id, JSON.stringify([{ at: new Date().toISOString(), status: 'Sent to Purchase', by: req.user.name }]));
     for (const s of b.shortages) run('INSERT INTO material_request_lines (request_id, material_id, qty) VALUES (?, ?, ?)', mrId, s.material_id, s.short);
+    addRequestRequirements({ id: mrId, plant: b.plant, batch_id: b.id }, `${b.item_name || b.resin_name || 'Batch'} · Plant ${b.plant} · ${b.target_qty} ${b.unit}`, b.start_date);
     batchEvent(b.id, null, `${mrId} sent to ${APPS.PURCHASE}: ${b.shortages.map((s) => `${s.name} ${s.short} ${s.unit}`).join(', ')}`, req.user.id);
     audit(req.user, 'Material request sent to Purchase', 'material_request', mrId, b.shortages, APPS.PRODUCTION);
     return mrId;

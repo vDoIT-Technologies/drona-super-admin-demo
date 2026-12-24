@@ -57,10 +57,10 @@ r.get('/', (_req, res) => {
   const purchase = {
     openMaterialRequests: n("SELECT COUNT(*) AS n FROM material_requests WHERE status IN ('Sent to Purchase', 'Approved by Purchase')"),
     posToApprove: n("SELECT COUNT(*) AS n FROM purchase_orders WHERE status = 'Created'"),
-    posOpen: n("SELECT COUNT(*) AS n FROM purchase_orders WHERE status IN ('Approved', 'Sent to Supplier')"),
+    posOpen: n("SELECT COUNT(*) AS n FROM purchase_orders WHERE status IN ('Approved', 'Sent to Supplier', 'Part Received')"),
     overdue: all(
       `SELECT p.id, s.name AS supplier, p.committed_date FROM purchase_orders p JOIN suppliers s ON s.id = p.supplier_id
-       WHERE p.status = 'Sent to Supplier' AND p.committed_date IS NOT NULL AND date(p.committed_date) < date('now')`,
+       WHERE p.status IN ('Sent to Supplier', 'Part Received') AND p.committed_date IS NOT NULL AND date(p.committed_date) < date('now')`,
     ),
     aboveListRate: n(
       `SELECT COUNT(DISTINCT p.id) AS n FROM purchase_orders p JOIN po_lines l ON l.po_id = p.id

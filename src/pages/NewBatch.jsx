@@ -101,7 +101,7 @@ function Form({ meta, requirement }) {
                     ))}</tbody>
                   </table>
                 )}
-                <Picker placeholder={`Add a ${stage.toLowerCase()} material from the rate list`} load={(q) => api.get(`/purchase/materials${qs({ q })}`).then((d) => d.rows.slice(0, 30))}
+                <Picker placeholder={`Add a ${stage.toLowerCase()} material from the rate list`} load={(q) => api.get(`/purchase/materials${qs({ q, plant: 1 })}`).then((d) => d.rows.slice(0, 30))}
                   render={(mm) => <>{mm.name} <span className="muted small">{mm.category} · Plant {plant}: {number(plant === 'A' ? mm.stock_a : mm.stock_b)} {mm.unit}</span></>} onPick={(mm) => addLine(stage, mm)} />
               </div>
             </Card>

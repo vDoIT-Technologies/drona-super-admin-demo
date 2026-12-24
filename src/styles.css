@@ -191,6 +191,9 @@ input[type='checkbox'] { accent-color: var(--blue); }
 .badge-indigo { background: var(--indigo-bg); color: var(--indigo); }
 .badge-purple { background: var(--purple-bg); color: var(--purple); }
 .badge-grey { background: var(--grey-bg); color: var(--muted); }
+.badge-bronze { background: #f8ebe1; color: #8a4a22; }
+.badge-gold { background: #fdf3d0; color: #7d5b06; }
+.badge-platinum { background: #e6edf2; color: #3e5468; }
 .badge-outline { background: transparent; border: 1px dashed currentColor; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--grey-bg); font-size: 12px; color: var(--muted); }
 .note { padding: 8px 12px; border-radius: 8px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -410,6 +413,38 @@ input[type='checkbox'] { accent-color: var(--blue); }
 .pw-bars .l svg { vertical-align: -3px; }
 .pw-bars .track { display: block; height: 10px; border-radius: 6px; background: var(--p-surface); overflow: hidden; }
 .pw-bars .track i { display: block; height: 100%; border-radius: 6px; }
+
+/* Requirements, orders and the purchase profile */
+.pw-pill { display: inline-block; padding: 3px 9px; border-radius: 8px; background: var(--p-surface); color: var(--p-muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pw-pill.todo { background: #fdeeee; color: var(--p-red); } .pw-pill.part { background: #fef4e6; color: #a15c07; } .pw-pill.ok { background: #ebf6ef; color: #11734b; }
+.pw-req-card { margin-top: 12px; margin-bottom: 0; color: var(--p-ink); }
+.pw-req-card:hover { background: var(--p-tint); text-decoration: none; }
+.pw-sum .figures a { color: inherit; }
+.pw-need { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--p-line); }
+.pw-need > button:first-child { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--p-ink); font-size: 15px; text-align: left; cursor: pointer; }
+.pw-need .h { display: flex; align-items: center; gap: 12px; }
+.pw-need .a { flex: none; display: grid; justify-items: end; gap: 4px; }
+.pw-need small { font-size: 13px; color: var(--p-muted); }
+.pw-need small.pw-up { color: var(--p-red); }
+.pw-need .go { flex: none; display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--p-brand); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pw-cover { display: flex; height: 8px; margin: 10px 0 6px; border-radius: 6px; background: var(--p-surface-2); overflow: hidden; }
+.pw-cover .stock, .pw-legend .stock { background: #9fb3dc; } .pw-cover .got, .pw-legend .got { background: var(--p-brand); } .pw-cover .due, .pw-legend .due { background: #4f86cf; }
+.pw-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 14px; font-size: 12.5px; color: var(--p-muted); }
+.pw-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--p-surface-2); }
+.pw-four .pw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pw-line2 { display: block; font-size: 12.5px; }
+.pw-for { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--p-tint); font-size: 14px; font-weight: 600; }
+.pw-for span { display: block; font-weight: 500; color: var(--p-muted); }
+.pw-person .av { width: 54px; height: 54px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--p-brand); color: #fff; font-size: 18px; font-weight: 700; }
+.pw-li { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 14px; border: 1.5px solid var(--p-line); border-radius: 14px; background: #fff; color: var(--p-ink); font-size: 15px; text-align: left; cursor: pointer; }
+.pw-li + .pw-li, .pw-export { margin-top: 10px; }
+.pw-li:hover:not(:disabled) { background: var(--p-tint); text-decoration: none; }
+.pw-li:disabled { opacity: .5; cursor: not-allowed; }
+.pw-li svg { flex: none; color: var(--p-muted); }
+.pw-export { display: flex; gap: 8px; }
+.pw-export .step { width: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: var(--p-surface); cursor: pointer; }
+.pw-export .step:disabled { opacity: .35; cursor: default; }
+@media (max-width: 640px) { .pw-need { flex-wrap: wrap; } .pw-need > button:first-child { flex-basis: 100%; } .pw-need .go { width: 100%; justify-content: center; } }
 
 /* Sheets */
 .pw.modal { border-radius: 24px; overflow: hidden; }

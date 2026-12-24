@@ -206,7 +206,7 @@ function RawModal({ row, onClose, onDone }) {
       <div className="stack">
         <Field label="Plant"><select className="input" value={plant} disabled={!!row} onChange={(e) => setPlant(e.target.value)}><option value="A">Plant A · Resin</option><option value="B">Plant B · Paint</option></select></Field>
         {material ? <p><strong>{material.name}</strong></p>
-          : <Field label="Material"><Picker placeholder="Search the rate list" load={(q) => api.get(`/purchase/materials${qs({ q })}`).then((d) => d.rows.slice(0, 30))} render={(m) => <>{m.name} <span className="muted small">{m.category}</span></>} onPick={setMaterial} /></Field>}
+          : <Field label="Material"><Picker placeholder="Search the rate list" load={(q) => api.get(`/purchase/materials${qs({ q, plant: 1 })}`).then((d) => d.rows.slice(0, 30))} render={(m) => <>{m.name} <span className="muted small">{m.category}</span></>} onPick={setMaterial} /></Field>}
         <Field label={`Add (+) or remove (−)${material ? ` in ${material.unit}` : ''}`}><input className="input" type="number" value={delta} onChange={(e) => setDelta(e.target.value)} /></Field>
         <Field label="Reason" hint="Needed when changing the quantity"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <Field label="Reorder level" hint="Leave empty for no alert"><input className="input" type="number" min="0" value={level} onChange={(e) => setLevel(e.target.value)} /></Field>

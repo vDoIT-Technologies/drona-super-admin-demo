@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Inbox, Plus } from 'lucide-react';
 import { api, downloadCsv, qs } from '../api.js';
-import { Btn, GroupChips, MaterialView, PurchaseForm, PurchaseRow, PurchaseView, SearchBox, Seg, Stats, Tag, dayLabel, groupColor, monthName, shiftMonth, sum, today, useDeletePurchase } from '../components/purchase.jsx';
-import { Async, Button, PageHeader, useAction, useAsync, useToast } from '../components/ui.jsx';
+import { Btn, GroupChips, MaterialView, PurchaseForm, PurchaseRow, PurchaseView, SearchBox, Stats, Tag, dayLabel, groupColor, monthName, shiftMonth, sum, today, useCopyTable, useDeletePurchase } from '../components/purchase.jsx';
+import { Async, Button, PageHeader, useAction, useAsync } from '../components/ui.jsx';
 import { crore, money, nameCase, number } from '../format.js';
 
 const PAGE = 100;
 const byKey = (rows, key) => Object.values(rows.reduce((out, r) => { (out[r[key] ?? ''] ||= { key: r[key] ?? '', rows: [] }).rows.push(r); return out; }, {}))
   .map((g) => ({ ...g, total: sum(g.rows, 'total') })).sort((a, b) => b.total - a.total);
 const supplierCount = (rows) => new Set(rows.map((p) => p.supplier_id).filter(Boolean)).size;
-const entries = (n) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+const entries = (n) => `${n} ${n === 1 ? 'order' : 'orders'}`;
 
-export default function Purchases() {
+// Two pages of the Purchase App: Purchases, and its Reports (`view` report), which is a tab of the Reports page.
+export default function Purchases({ view: tab = 'list' }) {
   const thisMonth = today().slice(0, 7);
-  const [tab, setTab] = useState('list');
   const [month, setMonth] = useState(thisMonth);
   const [text, setText] = useState(''); // what is typed; `q` follows after a short pause
   const [q, setQ] = useState('');
@@ -25,7 +26,7 @@ export default function Purchases() {
   const found = useAsync(() => (q ? api.get(`/purchase/purchases${qs({ q })}`) : Promise.resolve(null)), [q]);
   const months = useAsync(() => api.get('/purchase/purchases/months'), []);
   const [run] = useAction();
-  const toast = useToast();
+  const copyTable = useCopyTable();
   useEffect(() => { const t = setTimeout(() => setQ(text.trim()), text ? 300 : 0); return () => clearTimeout(t); }, [text]);
 
   const groups = meta.data?.groups || [];
@@ -33,16 +34,15 @@ export default function Purchases() {
   const clearSearch = () => { setText(''); setQ(''); };
   const go = (m) => { if (m <= thisMonth) { setMonth(m); setDay(''); } };
   const reload = () => { inMonth.reload(); found.reload(); months.reload(); };
-  const saved = (d) => { setModal(null); setTab('list'); setGroup(''); clearSearch(); go(d.slice(0, 7)); reload(); };
+  const saved = (d) => { setModal(null); setGroup(''); clearSearch(); go(d.slice(0, 7)); reload(); };
   const deletePurchase = useDeletePurchase(reload);
   const remove = async (p) => { if (await deletePurchase(p)) setModal(null); };
   const record = () => setModal({ kind: 'form', start: {} });
   const view = (p) => setModal({ kind: 'view', p });
-  const copy = async () => {
-    const cell = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
-    const lines = [['Date', 'Entry no.', 'Material', 'Group', 'Qty', 'Unit', 'Rate', 'Amount', 'GST %', 'Total', 'Supplier', 'Bill no.', 'Note'],
+  const copy = () => {
+    const lines = [['Date', 'Order no.', 'Material', 'Category', 'Qty', 'Unit', 'Rate', 'Amount', 'GST %', 'Total', 'Supplier', 'Bill no.', 'Note'],
       ...inMonth.data.map((p) => [p.date, p.id, p.material, groupName(p.category), p.qty, p.unit, p.rate, p.amount.toFixed(2), p.gst_pct, p.total.toFixed(2), p.supplier, p.bill_no, p.note])];
-    try { await navigator.clipboard.writeText(lines.map((l) => l.map(cell).join('\t')).join('\n')); toast('Copied. Paste into Excel.'); } catch { toast('The browser did not allow copying. Use Download.', 'error'); }
+    copyTable(lines);
   };
   const exportCsv = (path, file) => run(() => downloadCsv(path, file));
   const openMaterial = (id) => run(async () => { const list = await api.get('/purchase/materials'); setModal({ kind: 'material', m: list.rows.find((m) => m.id === id) }); });
@@ -51,7 +51,7 @@ export default function Purchases() {
   useEffect(() => {
     const onKey = (e) => {
       if (modal || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) return;
-      if (e.key === 'n') { e.preventDefault(); record(); }
+      if (e.key === 'n' && tab === 'list') { e.preventDefault(); record(); }
       if (e.key === '/' && tab === 'list') { e.preventDefault(); document.querySelector('.pw-search input')?.focus(); }
       if (e.key === 'ArrowLeft') go(shiftMonth(month, -1));
       if (e.key === 'ArrowRight') go(shiftMonth(month, 1));
@@ -63,14 +63,14 @@ export default function Purchases() {
   const step = { month, thisMonth, onMonth: go };
   return (
     <div className="pw">
-      <PageHeader title="Purchases" subtitle="Raw materials bought, recorded against the company rate list."
-        actions={<Button disabled={!months.data?.length} onClick={() => exportCsv('/purchase/purchases', 'purchases-all.csv')}>Download all purchases</Button>} />
+      {tab === 'list' && <PageHeader title="Purchases" subtitle="Raw materials bought, recorded against the company rate list."
+        actions={<Button disabled={!months.data?.length} onClick={() => exportCsv('/purchase/purchases', 'purchases-all.csv')}>Download all purchases</Button>} />}
       <div className="pw-panel">
-        <Seg label="View" value={tab} onChange={setTab} options={[['list', 'Purchases'], ['report', 'Reports']]} />
         <Async state={inMonth}>{(rows) => (tab === 'list' ? (
           <>
             <Summary rows={rows} {...step} day={day} onDay={(d) => { setDay(d === day ? '' : d); clearSearch(); }} />
             <Btn icon={Plus} onClick={record}>Record a purchase</Btn>
+            <RequirementsCard />
             <SearchBox value={text} onChange={(v) => { setText(v); setDay(''); }} placeholder="Search material, supplier or bill no." />
             <Async state={q ? found : inMonth}>{(all) => {
               const base = all || [];
@@ -97,6 +97,21 @@ export default function Purchases() {
       {modal?.kind === 'view' && <PurchaseView p={modal.p} groupName={groupName} onClose={() => setModal(null)} onForm={(start) => setModal({ kind: 'form', start })} onDelete={remove} />}
       {modal?.kind === 'material' && <MaterialView m={modal.m} groupName={groupName} onClose={() => setModal(null)} onPurchase={view} onRecord={() => setModal({ kind: 'form', start: { material_id: modal.m.id } })} />}
     </div>
+  );
+}
+
+function RequirementsCard() {
+  const reqs = useAsync(() => api.get('/purchase/requirements'), []);
+  const orders = useAsync(() => api.get('/purchase/orders'), []);
+  if (!reqs.data || !orders.data) return null;
+  const left = reqs.data.filter((q) => q.left > 0).length;
+  const open = orders.data.filter((o) => o.pendingValue > 0).length;
+  return (
+    <Link className="pw-mat pw-req-card" to="/purchase-requirements">
+      <span className="pw-tag" style={{ background: 'var(--p-brand)' }}><Inbox size={20} aria-hidden="true" /></span>
+      <span className="t"><b>Incoming purchase requirements</b><small>{reqs.data.length} items · {left} still to buy · {open} open PO</small></span>
+      <span className={`pw-pill ${left ? 'todo' : 'ok'}`}>{left || '✓'}</span><ChevronRight size={18} aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -152,9 +167,9 @@ function Summary({ rows, month, day, onDay, ...step }) {
         </>
       )}
       <div className="figures">
-        <div><span>Entries</span><strong>{rows.length}</strong></div>
+        <div><span>Orders</span><strong>{rows.length}</strong></div>
         <div><span>Bought (kg)</span><strong>{number(sum(rows.filter((p) => p.unit === 'kg'), 'qty'))}</strong></div>
-        <div><span>Suppliers</span><strong>{supplierCount(rows)}</strong></div>
+        <Link to="/suppliers"><span>Suppliers ›</span><strong>{supplierCount(rows)}</strong></Link>
       </div>
     </section>
   );
@@ -190,7 +205,7 @@ function Report({ rows, month, thisMonth, onMonth, months, groupName, onMaterial
       <h3 className="pw-sec">Last 6 months<small>Tap to switch</small></h3>
       <Async state={months}>{(all) => <Trend all={all} month={month} thisMonth={thisMonth} onMonth={onMonth} />}</Async>
       <div className="pw-big"><Amount value={sum(rows, 'total')} /><small>Total spent incl. GST · {money(sum(rows, 'amount'))} before GST</small></div>
-      <Stats items={[['Entries', rows.length], ['Materials', materials.length], ['Suppliers', supplierCount(rows)]]} />
+      <Stats items={[['Orders', rows.length], ['Materials', materials.length], ['Suppliers', supplierCount(rows)]]} />
       {!rows.length ? <p className="pw-empty">No purchases in {monthName(month)}.</p> : (
         <>
           <h3 className="pw-sec">By category</h3>
@@ -207,7 +222,7 @@ function Report({ rows, month, thisMonth, onMonth, months, groupName, onMaterial
             );
           })}</div>
           <h3 className="pw-sec">Top materials</h3>
-          <div className="pw-list">{materials.slice(0, 5).map((g) => (
+          <div className="pw-list">{materials.slice(0, 20).map((g) => (
             <button type="button" className="pw-row" key={g.key} onClick={() => onMaterial(g.rows[0].material_id)}>
               <Tag name={g.rows[0].material} group={g.rows[0].category} />
               <span className="t"><b>{g.rows[0].material}</b><small>{byKey(g.rows, 'unit').map((u) => `${number(sum(u.rows, 'qty'))} ${u.key}`).join(' + ')}</small></span>

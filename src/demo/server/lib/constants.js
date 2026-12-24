@@ -16,16 +16,17 @@ export const APPS = {
 };
 
 // Roles and the app each role uses (ERP deck, "Scope: Application ownership and access";
-// Production App prototype for the four production-floor roles).
+// Production App prototype for the four production-floor roles). Purchase Manager, Sales Executive and Inventory Manager
+// are the job titles on the profile pages of the Purchase, Sales and Inventory prototypes.
 export const ROLES = {
   SUPER_ADMIN: { label: 'Super Admin', app: APPS.ERP },
-  PURCHASE: { label: 'Purchase employee', app: APPS.PURCHASE },
-  SALES: { label: 'Sales employee', app: APPS.SALES },
+  PURCHASE: { label: 'Purchase Manager', app: APPS.PURCHASE },
+  SALES: { label: 'Sales Executive', app: APPS.SALES },
   PLANT_MANAGER: { label: 'Plant Manager', app: APPS.PRODUCTION },
   PRODUCTION_MANAGER: { label: 'Production Manager', app: APPS.PRODUCTION },
   OPERATOR: { label: 'Production Operator', app: APPS.PRODUCTION },
   QUALITY_CONTROL: { label: 'Quality Control', app: APPS.PRODUCTION },
-  INVENTORY: { label: 'Inventory and warehouse staff', app: APPS.INVENTORY },
+  INVENTORY: { label: 'Inventory Manager', app: APPS.INVENTORY },
 };
 
 // Plants (ERP deck + Production App prototype).
@@ -57,6 +58,12 @@ export const ORDER_STATUS = [
   'Delivered',         // Deliver to destination + record proof
   'Closed',            // Close order: update ERP, Sales App and Dealer App
 ];
+
+// What the Sales App calls each part of that lifecycle (Sales App prototype).
+export const SALES_STATUS = {
+  'Pending Approval': ['Placed', 'On Hold', 'Changes Requested'], Approved: ['Approved'], Processing: ['Reserved', 'Packed'],
+  Dispatched: ['Dispatched', 'In Transit'], Delivered: ['Delivered', 'Closed'], Rejected: ['Rejected'],
+};
 
 // Dealer App prototype payment options.
 export const PAYMENT_MODES = ['UPI', 'Dealer credit', 'Bank transfer', 'Cash on delivery'];
@@ -105,16 +112,28 @@ export const TRANSFER_STATUS = ['Requested', 'In Transit', 'Completed'];
 export const MATERIAL_REQUEST_STATUS = ['Sent to Purchase', 'Approved by Purchase', 'PO Raised', 'Received'];
 
 // Purchase order (ERP deck, Procurement: create PO → approval → send to supplier → receive and verify).
-export const PO_STATUS = ['Created', 'Approved', 'Sent to Supplier', 'Received', 'Cancelled'];
+// Part Received and Closed Short are from the Purchase App prototype.
+export const PO_STATUS = ['Created', 'Approved', 'Sent to Supplier', 'Part Received', 'Received', 'Closed Short', 'Cancelled'];
+
+// Where a purchase order is delivered (Purchase App prototype).
+export const DELIVER_TO = { B: 'Plant B (Paint)', A: 'Plant A (Resin)', W: 'Warehouse (Boxes)' };
+// Packing boxes in the rate list, and the warehouse box size each one adds to. The warehouse does not count the other two sizes.
+export const BOX_SIZES_BY_MATERIAL = {
+  '50/100 ml Packing Box / Sleeve': null, '200 ml Packing Box / Sleeve': '200ml', '500 ml Packing Box / Sleeve': '500ml', '1 L Packing Box / Sleeve': '1L',
+  '2 L Packing Box / Sleeve': '2L', '4 L/5 L Packing Box / Sleeve': '4L', '10 L Packing Box / Sleeve': null, '20 L Packing Box / Sleeve': '20L',
+};
 
 // Dealer rewards (ERP deck: services or gifts, never cash).
 export const REWARD_TYPES = ['gift', 'voucher', 'trip', 'service'];
+// Sales App prototype: "1 point for every ₹100 of a delivered order, before GST" (marked Proposed there, see OPEN_DECISIONS).
+export const RUPEES_PER_REWARD_POINT = 100;
 export const REWARD_CLAIM_STATUS = ['Requested', 'Approved', 'Rejected', 'Delivered'];
 
 // Every item the documents mark "To confirm" / "Confirm with client" / "remains open".
 export const OPEN_DECISIONS = [
   { area: 'Procurement', source: 'ERP deck · slide 05', question: 'Who approves POs? How are orders sent, partial deliveries and supplier payments handled?' },
   { area: 'Production (Plant A)', source: 'ERP deck · slide 06', question: 'Plant A resin role remains an assumption; confirm formula version, material issue timing and actual approval permissions.' },
+  { area: 'Procurement', source: 'Purchase requirements', question: 'How much should a low-stock alert ask for? Until confirmed it asks for twice the reorder level.' },
   { area: 'Inter-plant transfer', source: 'ERP deck · slide 07', question: 'Confirm resin transfer between plants and who issues, transports and acknowledges each transfer.' },
   { area: 'Production (Plant B)', source: 'ERP deck · slide 08', question: 'Confirm batch fields and approval authority.' },
   { area: 'Inventory', source: 'ERP deck · slide 09', question: 'Reorder levels, order quantities, adjustments and reservation timing remain configurable.' },
@@ -123,6 +142,10 @@ export const OPEN_DECISIONS = [
   { area: 'Warehouse', source: 'ERP deck · slide 12', question: 'Partial fulfillment policy remains open.' },
   { area: 'Distribution', source: 'ERP deck · slide 13', question: 'Internal or third-party transport, tracking method, proof of delivery, split shipments and returns.' },
   { area: 'Rewards', source: 'ERP deck · slide 14', question: 'Confirm eligibility, calculation, expiry, claim process and returns reversal.' },
+  { area: 'Rewards', source: 'Sales App prototype', question: 'Confirm the proposed points rule: 1 point for every ₹100 of a delivered order, before GST.' },
+  { area: 'Rewards', source: 'Dealer App and Sales App prototypes', question: 'Confirm the levels. The Dealer App has Bronze, Gold (₹2,00,000) and Platinum (₹7,50,000) with gifts for each; the Sales App has Bronze, Silver (2,000 points) and Gold (5,000 points) without gifts. The panel uses the Dealer App levels.' },
+  { area: 'Rewards', source: 'Dealer App prototype', question: 'Its file also holds coin rules (1, 1.5 or 2 coins per ₹100 and big-order bonuses) that the app does not use. Confirm they are dropped: the ERP deck says rewards are gifts or services, never cash.' },
+  { area: 'Sales App', source: 'Sales App prototype', question: 'Confirm that the Sales Office may create orders for dealers and change the price-list price, who may add and edit dealers, and the payment terms offered.' },
   { area: 'Central ERP', source: 'ERP deck · slide 15', question: 'Role-based action permissions, audit logs and accounting integration; exact approval roles remain to be finalized.' },
   { area: 'Order fulfilment', source: 'ERP deck · slide 16', question: 'Partial dispatch versus holding the order depends on the agreed fulfillment policy.' },
   { area: 'Technical architecture', source: 'ERP deck · slide 17', question: 'Production App is mobile; other app platforms and accounting integration remain to be finalized.' },

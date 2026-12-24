@@ -56,7 +56,7 @@ export function DealerPage({ title, back, children }) {
           </select>
         )}
         <button type="button" className="dl-lang" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>{lang === 'en' ? 'हिंदी' : 'English'}</button>
-        {tier && !stale && <Link className="dl-tier" to="/dealer/profile/level" aria-label={`${t.myLevel}: ${t[tier.id] || tier.name}`}><Medal tier={tier} />{tierName(tier, t)}</Link>}
+        {tier && !stale && <Link className="dl-tier" to="/dealer/level" aria-label={`${t.myLevel}: ${t[tier.id] || tier.name}`}><Medal tier={tier} />{tierName(tier, t)}</Link>}
       </header>
       <div className="dl-page">
         <Async state={data && !stale && !state.error ? { data } : { ...state, data: null, loading: !state.error }}>{(d) => (d.dealer
